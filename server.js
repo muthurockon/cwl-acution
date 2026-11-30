@@ -12,7 +12,7 @@ const HOST_PASS = process.env.HOST_PASS || 'change-me';
 const DATA = path.join(__dirname, 'data.json');
 const RETENTION_COST = 300;
 const SPIN_MS = 6000;      // wheel animation length
-const SOLD_MS = 7000;      // time the SOLD banner stays before auto-next
+const SOLD_MS = 11500;      // time the SOLD banner stays before auto-next
 
 const SEED = {
   teams: [
@@ -37,6 +37,8 @@ function build(purse) {
       players: t.players.map(p => ({ n: p[0], l: p[1], k: p[2], p: p[2] === 'R' ? RETENTION_COST : 0 })),
     })),
     pool: SEED.auction.map((p, i) => ({ id: 'a' + i, n: p[0], l: p[1], b: p[2] })),
+    tiers: [{ max: 100, label: 'GOOD BUY', gif: '' }, { max: 200, label: 'GREAT BUY!', gif: '' }, { max: 300, label: 'EPIC BUY!!', gif: '' }, { max: 1e9, label: 'LEGENDARY!!!', gif: '' }],
+    title: 'CNL Auction', auctioneer: '',
     unsold: [], cur: null, status: 'idle', last: null, spin: null, nextAt: 0, log: [], seq: 0, undo: null,
   };
 }
@@ -140,7 +142,9 @@ function tick() {
 
 /* ---------- networking ---------- */
 const app = express();
-app.use(express.static(path.join(__dirname, 'public')));
+const PUB = [path.join(__dirname, 'public'), __dirname].find(d => fs.existsSync(path.join(d, 'index.html')));
+if (PUB) app.use(express.static(PUB, { index: 'index.html' }));
+app.get('/', (q, r) => PUB ? r.sendFile(path.join(PUB, 'index.html')) : r.status(500).send('index.html not found. Upload the public folder (public/index.html) to GitHub next to server.js.'));
 app.get('/healthz', (q, r) => r.send('ok'));
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
@@ -193,7 +197,7 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'logout') { ws.role = 'spectator'; ws.team = null; send(ws, view(ws)); return; }
 
     if (m.type === 'bid') {
-      if (!S || !ws.team) return err('Log in as a captain first');
+      if (!S || !ws.team) return err('Log in as a leader first');
       const e = checkBid(ws.team, Number(m.amt)); if (e) return err(e);
       applyBid(ws.team, Number(m.amt)); return done();
     }
@@ -240,6 +244,22 @@ wss.on('connection', (ws, req) => {
         if (m.from === 'pool' || m.from === 'unsold') { const a = S[m.from], i = a.findIndex(x => x.id === m.id); if (i < 0) return; lg('Removed ' + a[i].n + ' from ' + m.from); a.splice(i, 1); }
         else { const t = S.teams.find(x => x.id === m.from); const p = t && t.players[m.idx]; if (!p) return; t.players.splice(m.idx, 1); S.undo = null; lg('Removed ' + p.n + ' from ' + t.name + (p.p ? ' (Rs ' + p.p + ' refunded)' : '')); }
         break; }
+      case 'renameTeam': { const t = S.teams.find(x => x.id === m.team), n = String(m.name || '').trim().slice(0, 40); if (!t || !n) return err('Enter a team name'); lg('Team renamed: ' + t.name + ' → ' + n); t.name = n; break; }
+      case 'setLogo': { const t = S.teams.find(x => x.id === m.team); if (!t) return;
+        if (m.logo === null) { delete t.logo; lg('Logo removed for ' + t.name); }
+        else if (typeof m.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(m.logo) && m.logo.length < 80000) { t.logo = m.logo; lg('Logo set for ' + t.name); }
+        else return err('Logo must be a small PNG/JPG image'); break; }
+      case 'editPlayer': { if (S.status !== 'idle') return err('Edit players between auctions (while idle)');
+        const t = S.teams.find(x => x.id === m.team), p = t && t.players[m.idx]; if (!p) return;
+        const n = String(m.name || '').trim().slice(0, 40); if (!n) return err('Enter a player name');
+        p.n = n; p.l = String(m.level || p.l).slice(0, 20); if (p.k !== 'L') p.p = Math.max(0, Number(m.price) || 0);
+        S.undo = null; lg('Edited player ' + n + ' in ' + t.name); break; }
+      case 'setBg': { const u = String(m.url || '').trim(); if (u && !/^https:\/\/[^\s'"()]+$/.test(u)) return err('Use a full https:// image link'); S.bg = u; break; }
+      case 'setTiers': { const T = Array.isArray(m.tiers) ? m.tiers.slice(0, 4) : []; if (T.length !== 4) return;
+        const out = []; for (let i = 0; i < 4; i++) { const t = T[i]; const gif = String(t.gif || '').trim(); if (gif && !/^https:\/\/[^\s'"()]+$/.test(gif)) return err('GIF must be a full https:// link');
+          out.push({ max: i === 3 ? 1e9 : Math.max(0, Number(t.max) || 0), label: String(t.label || '').slice(0, 24) || 'SOLD', gif }); }
+        for (let i = 1; i < 3; i++) if (out[i].max <= out[i - 1].max) return err('Price limits must increase'); S.tiers = out; lg('Celebrations updated'); break; }
+      case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || 'CNL Auction'; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
       case 'cancelNext': S.nextAt = 0; break;
       case 'newPin': if (PINS[m.team]) PINS[m.team] = newPin(); break;
       case 'reset': S = null; PINS = {}; break;

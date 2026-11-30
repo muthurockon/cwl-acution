@@ -4,49 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CNL Auction – Clash Nexus League</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0d0a18;--card:#1a1430;--card2:#241c42;--line:#34295e;--tx:#f1eefb;--mut:#a79fc9;--gold:#f5c542;--red:#e5484d;--grn:#3ccf91;--pur:#8b5cf6}
+:root{--bg:#10202e;--card:#2b3a4a;--card2:#3a4d62;--line:#0c1620;--tx:#fff8e7;--mut:#b9c7d6;--gold:#ffd23f;--red:#e5484d;--grn:#7ed321;--pur:#5b8def;--wood:#7a4b22}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-button{font:inherit;cursor:pointer;border-radius:8px;padding:9px 14px;background:var(--card2);color:var(--tx);border:1px solid var(--line)}
-button:hover:not(:disabled){border-color:var(--gold)}
+html,body{margin:0;color:var(--tx);font:700 15px/1.4 Nunito,system-ui,sans-serif;min-height:100%}
+body{background:radial-gradient(ellipse at 20% 0%,#2f6b3a 0,transparent 45%),radial-gradient(ellipse at 90% 10%,#1d5f9e 0,transparent 40%),radial-gradient(ellipse at 50% 120%,#5a3a1a 0,transparent 55%),linear-gradient(#10202e,#0b1620);background-attachment:fixed;background-size:cover;background-position:center}
+body::before{content:"⚔️     🏰     🛡️     👑     ⚔️     🏰     🛡️";position:fixed;inset:0;font-size:46px;letter-spacing:40px;line-height:140px;opacity:.06;pointer-events:none;overflow:hidden;white-space:normal;word-break:break-all}
+h1,h3,.pname,.bidamt,.timer,.b,button.pri,.tabs button{font-family:"Lilita One",Nunito,sans-serif;letter-spacing:.5px}
+button{font:inherit;font-weight:800;cursor:pointer;border-radius:10px;padding:9px 14px;background:linear-gradient(#5b6f86,#3d4f63);color:#fff;border:2px solid #0c1620;border-bottom-width:5px;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+button:hover:not(:disabled){filter:brightness(1.15)}button:active:not(:disabled){transform:translateY(3px);border-bottom-width:2px}
 button:disabled{opacity:.4;cursor:not-allowed}
-button.pri{background:var(--gold);color:#201500;border-color:var(--gold);font-weight:700}
-button.dng{background:#3a1519;border-color:#6b2128;color:#ffb4b8}
-button.big{font-size:18px;padding:12px 20px}
-input,select{font:inherit;background:#120d24;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
-header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);background:#120d24;position:sticky;top:0;z-index:5}
-header h1{margin:0;font-size:18px}header h1 span{color:var(--gold)}
-.tabs{display:flex;gap:6px}.tabs button.on{background:var(--pur);border-color:var(--pur)}
-main{max-width:1100px;margin:0 auto;padding:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+button.pri{background:linear-gradient(#a6e22e,#5fa80f);border-color:#244a05;color:#fff}
+button.dng{background:linear-gradient(#ff6b6b,#c2282d);border-color:#5a0f12;color:#fff}
+button.big{font-size:19px;padding:12px 20px}
+input,select{font:inherit;background:#f4e4bc;color:#3a2410;border:2px solid #7a4b22;border-radius:8px;padding:7px 10px;max-width:100%;font-weight:800}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;background:repeating-linear-gradient(90deg,#8b5a2b 0 46px,#7a4b22 46px 48px),#7a4b22;border-bottom:5px solid #3c2410;box-shadow:0 4px 0 #ffd23f,0 8px 16px rgba(0,0,0,.5);position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:26px;color:#fff;text-shadow:0 3px 0 #3c2410,0 0 12px rgba(255,210,63,.6);-webkit-text-stroke:1px #3c2410}header h1 span{color:var(--gold)}header small{font-size:13px;color:#ffe9b0;font-family:Nunito}
+.tabs{display:flex;gap:6px}.tabs button{font-size:15px}.tabs button.on{background:linear-gradient(#ffe06b,#f0a90c);border-color:#7a4b00;color:#3a2410;text-shadow:none}
+main{max-width:1150px;margin:0 auto;padding:14px;position:relative}
+.card{background:linear-gradient(#35475a,#27384a);border:3px solid #0c1620;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:inset 0 0 0 2px #51667c,0 5px 0 #0c1620,0 8px 14px rgba(0,0,0,.4)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:800px){.grid{grid-template-columns:1fr}}
-.mut{color:var(--mut)}.gold{color:var(--gold)}.stats span{margin-right:14px;color:var(--mut)}.stats b{color:var(--tx)}
-#wheelbox{position:relative;max-width:420px;margin:0 auto}
-canvas{width:100%;height:auto;display:block}
-#ptr{position:absolute;left:50%;top:-4px;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:28px solid var(--gold);z-index:2}
-.timer{font-size:64px;font-weight:800;text-align:center;line-height:1}
-.timer.low{color:var(--red)}
-.bar{height:8px;background:#120d24;border-radius:5px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--grn);transition:width .25s linear}
-.pname{font-size:30px;font-weight:800;text-align:center}
-.bidamt{font-size:34px;font-weight:800;color:var(--gold);text-align:center}
-table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
-.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--card2);color:var(--mut)}
-.tag.L{background:#3b2a07;color:var(--gold)}.tag.R{background:#10303a;color:#6fd3ea}
-#flash{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,10,24,.88);z-index:20;text-align:center;padding:20px}
-#flash .b{font-size:clamp(40px,10vw,96px);font-weight:900}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.mut{color:var(--mut)}.gold{color:var(--gold)}.stats span{margin-right:14px;color:var(--mut)}.stats b{color:#fff}
+#wheelbox{position:relative;max-width:440px;margin:0 auto;padding:10px;border-radius:50%;background:conic-gradient(#ffd23f,#b8860b,#ffd23f,#b8860b,#ffd23f);box-shadow:0 0 0 4px #3c2410,0 0 30px rgba(255,210,63,.5)}
+canvas{width:100%;height:auto;display:block;border-radius:50%}
+#ptr{position:absolute;left:50%;top:-14px;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:34px solid #e5484d;z-index:2;filter:drop-shadow(0 3px 0 #3c2410)}
+.timer{font-size:72px;text-align:center;line-height:1;color:#fff;text-shadow:0 4px 0 #0c1620,0 0 18px rgba(126,211,33,.7)}
+.timer.low{color:#ff6b6b;text-shadow:0 4px 0 #5a0f12,0 0 22px rgba(255,60,60,.9);animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.12)}}
+.bar{height:14px;background:#0c1620;border-radius:8px;overflow:hidden;margin:8px 0;border:2px solid #0c1620}.bar i{display:block;height:100%;background:linear-gradient(#c6f56b,#5fa80f);transition:width .25s linear}
+.pname{font-size:36px;text-align:center;color:#fff;text-shadow:0 3px 0 #0c1620}
+.bidamt{font-size:42px;color:var(--gold);text-align:center;text-shadow:0 3px 0 #5a3a00,0 0 14px rgba(255,210,63,.5)}
+.bidamt::before{content:"🪙 "}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left;font-size:14px}
+.tag{font-size:11px;padding:2px 8px;border-radius:8px;background:#0c1620;color:var(--mut);display:inline-block}
+.tag.L{background:#5a3a00;color:var(--gold)}.tag.R{background:#0d3b4a;color:#6fd3ea}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.tile{background:linear-gradient(#3d5168,#2a3b4e);border:3px solid #0c1620;border-radius:14px;padding:10px;text-align:center;box-shadow:inset 0 0 0 2px #5a7089,0 4px 0 #0c1620}
+.tile.hi{outline:4px solid var(--gold);box-shadow:0 0 22px var(--gold)}
+.crest{width:86px;height:86px;margin:0 auto 6px;border-radius:50%;border:4px solid var(--gold);background:#0c1620 center/cover;display:flex;align-items:center;justify-content:center;font-size:44px;box-shadow:0 3px 0 #5a3a00}
+.tile b{display:block;font-family:"Lilita One";font-size:16px}
+.logo{border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;background:#0c1620;border:2px solid var(--gold)}
+#flash{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(255,210,63,.35),rgba(8,14,22,.93) 70%);z-index:20;text-align:center;padding:20px;overflow:hidden}
+#flash .b{font-size:clamp(48px,12vw,120px);text-shadow:0 6px 0 #5a3a00,0 0 30px rgba(255,210,63,.8);animation:pop .5s}
+@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+.conf{position:absolute;top:-40px;font-size:30px;animation:fall 3.5s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 .log{max-height:200px;overflow:auto;font-size:13px;color:var(--mut)}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#3a1519;border:1px solid #6b2128;color:#ffd5d7;padding:10px 16px;border-radius:10px;z-index:30}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:6px}.dot.ok{background:var(--grn)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#7a1c20;border:3px solid #0c1620;color:#fff;padding:10px 16px;border-radius:10px;z-index:30}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:6px}.dot.ok{background:var(--grn);box-shadow:0 0 8px var(--grn)}
+header #conn{color:#ffe9b0}
+
+#flash .to{font-family:"Lilita One";font-size:clamp(30px,7vw,64px);color:#fff;text-shadow:0 4px 0 #0c1620,0 0 20px rgba(255,210,63,.7);margin:6px 0}
+#flash .tl{font-family:"Lilita One";font-size:clamp(22px,5vw,44px);color:#fff;letter-spacing:2px;margin-top:4px}
+.tlogo{width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid var(--gold)}
+.tgif{max-width:min(420px,80vw);max-height:240px;border-radius:14px;border:4px solid var(--gold);margin-top:10px}
+#flash.tier1 .b{text-shadow:0 6px 0 #5a3a00,0 0 40px #ffd23f}
+#flash.tier2{background:radial-gradient(circle,rgba(255,120,20,.55),rgba(30,8,4,.95) 70%)}#flash.tier2 .b{animation:pop .5s,shake .12s .5s 14;text-shadow:0 6px 0 #7a1c00,0 0 40px #ff7a18}
+#flash.tier3{animation:rainbow 1.2s linear infinite}#flash.tier3 .b{animation:pop .5s,shake .1s .5s 25;text-shadow:0 6px 0 #5a3a00,0 0 60px #fff}
+@keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-8px,4px) rotate(-1deg)}75%{transform:translate(8px,-4px) rotate(1deg)}}
+@keyframes rainbow{0%{background:radial-gradient(circle,rgba(255,60,60,.6),rgba(8,14,22,.95) 70%)}25%{background:radial-gradient(circle,rgba(255,210,63,.7),rgba(8,14,22,.95) 70%)}50%{background:radial-gradient(circle,rgba(60,220,120,.6),rgba(8,14,22,.95) 70%)}75%{background:radial-gradient(circle,rgba(70,140,255,.65),rgba(8,14,22,.95) 70%)}100%{background:radial-gradient(circle,rgba(255,60,60,.6),rgba(8,14,22,.95) 70%)}}
+
+.walker{position:absolute;bottom:3%;left:0;width:clamp(130px,19vw,240px);text-align:center;animation:march 10s linear forwards;z-index:2;pointer-events:none}
+.walker svg{width:100%;height:auto;animation:bob .35s ease-in-out infinite alternate;filter:drop-shadow(0 8px 6px rgba(0,0,0,.6))}
+.walker .wn{font-family:"Lilita One";color:var(--gold);text-shadow:0 2px 0 #000;font-size:18px;margin-top:2px}
+.walker.w3{bottom:30%;width:clamp(180px,26vw,340px)}.walker.w3 svg{animation:glide 1s ease-in-out infinite alternate}
+@keyframes march{from{transform:translateX(-30vw)}to{transform:translateX(112vw)}}
+@keyframes bob{to{transform:translateY(-12px)}}@keyframes glide{to{transform:translateY(-30px)}}
+.sw{transform-origin:75px 72px;animation:swing .45s ease-in-out infinite alternate}
+@keyframes swing{from{transform:rotate(-30deg)}to{transform:rotate(40deg)}}
+.leg.l{transform-origin:45px 86px;animation:step .35s ease-in-out infinite alternate}.leg.r{transform-origin:58px 86px;animation:step .35s ease-in-out infinite alternate-reverse}
+@keyframes step{from{transform:rotate(-20deg)}to{transform:rotate(20deg)}}
+.wing{transform-origin:70px 60px;animation:flap .28s ease-in-out infinite alternate}.wing.w2{transform-origin:96px 60px;animation-direction:alternate-reverse}
+@keyframes flap{from{transform:rotate(-18deg) scaleY(1)}to{transform:rotate(14deg) scaleY(.75)}}
+.fl{animation:flick .15s infinite alternate;transform-box:fill-box;transform-origin:50% 100%}@keyframes flick{to{transform:scale(1.18,1.3)}}
 </style>
 </head>
 <body>
 <header>
-  <h1>🏆 <span>CNL</span> Auction <small class="mut">Clash Nexus League</small></h1>
+  <h1>⚔️ <span id="ttl">CNL Auction</span> <small id="sub">Clash Nexus League</small></h1>
   <div class="row"><span id="conn" class="mut"><i class="dot"></i>connecting…</span>
-  <div class="tabs"><button data-t="watch" class="on">Watch</button><button data-t="cap">Captain</button><button data-t="host">Host</button></div></div>
+  <div class="tabs"><button data-t="watch" class="on">Watch</button><button data-t="cap">Leader Login</button><button data-t="host">Host Login</button></div></div>
 </header>
 <main id="main"></main>
 <div id="flash"><div><div class="b" id="fb"></div><div id="fs" style="font-size:24px;margin-top:10px"></div></div></div>
@@ -73,7 +112,7 @@ function connect(){
     else if(m.type==='token'){if(m.tok)LS.set('cnl_tok',m.tok);else LS.del('cnl_tok')}};
 }
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
-function setConn(ok){$('#conn').innerHTML='<i class="dot '+(ok?'ok':'')+'"></i>'+(ok?(role==='host'?'host':role==='captain'?'captain':'live'):'reconnecting…')}
+function setConn(ok){$('#conn').innerHTML='<i class="dot '+(ok?'ok':'')+'"></i>'+(ok?(role==='host'?'host':role==='captain'?'leader':'live'):'reconnecting…')}
 const now=()=>Date.now()-skew;
 const remaining=()=>{if(!S||!S.cur)return 0;return S.cur.paused?S.cur.left:Math.max(0,S.cur.end-now())};
 
@@ -81,20 +120,48 @@ const remaining=()=>{if(!S||!S.cur)return 0;return S.cur.paused?S.cur.left:Math.
 function tinfo(t){const spent=t.players.reduce((a,p)=>a+p.p,0),slots=S.cfg.squad-t.players.length,left=S.cfg.purse-spent;return{spent,left,slots,maxBid:slots<=0?0:Math.max(0,left-S.cfg.reserve*(slots-1))}}
 const minNext=()=>S.cur.ht?S.cur.hi+S.cfg.incs[0]:S.cur.b;
 const HOST=()=>role==='host';
+function logo(t,sz){sz=sz||28;return t&&t.logo?h('img',{class:'logo',src:t.logo,width:sz,height:sz}):null}
+function resizeImg(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),m=Math.min(im.width,im.height),S2=128;c.width=c.height=S2;c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S2,S2);cb(c.toDataURL('image/png').length<70000?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.8))};im.src=r.result};r.readAsDataURL(file)}
 
 /* ---- speech + beep ---- */
 function say(t){if(!voice||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 
+
+
+const WALKERS=[
+ {name:'Squire',svg:`<svg viewBox="0 0 100 120"><g class="leg l"><rect x="38" y="84" width="9" height="26" rx="4" fill="#6b4423"/></g><g class="leg r"><rect x="54" y="84" width="9" height="26" rx="4" fill="#6b4423"/></g><rect x="32" y="48" width="38" height="42" rx="10" fill="#3b82f6"/><circle cx="51" cy="34" r="17" fill="#f2c9a0"/><path d="M34 32a17 17 0 0 1 34 0z" fill="#9aa5b1"/><circle cx="45" cy="36" r="2.5" fill="#222"/><circle cx="58" cy="36" r="2.5" fill="#222"/><path d="M46 44q5 4 10 0" stroke="#222" fill="none" stroke-width="2"/><g class="sw"><rect x="70" y="30" width="6" height="44" rx="3" fill="#b8884b"/><rect x="66" y="70" width="14" height="5" fill="#6b4423"/></g></svg>`},
+ {name:'Blade Master',svg:`<svg viewBox="0 0 100 120"><g class="leg l"><rect x="36" y="84" width="11" height="28" rx="4" fill="#333"/></g><g class="leg r"><rect x="54" y="84" width="11" height="28" rx="4" fill="#333"/></g><rect x="28" y="46" width="46" height="44" rx="10" fill="#c2282d"/><rect x="28" y="70" width="46" height="6" fill="#ffd23f"/><circle cx="51" cy="32" r="18" fill="#f2c9a0"/><path d="M33 30a18 18 0 0 1 36 0l-4 6h-28z" fill="#d7dde4"/><rect x="48" y="14" width="6" height="14" fill="#c2282d"/><circle cx="45" cy="36" r="2.5" fill="#222"/><circle cx="58" cy="36" r="2.5" fill="#222"/><path d="M45 44h12" stroke="#222" stroke-width="2.5"/><path d="M14 56l14-6v40l-14-6z" fill="#ffd23f" stroke="#7a4b00" stroke-width="3"/><g class="sw"><rect x="72" y="8" width="6" height="62" rx="2" fill="#e8eef5" stroke="#6b7a8a"/><rect x="66" y="68" width="18" height="6" fill="#ffd23f"/><rect x="72" y="74" width="6" height="12" fill="#6b4423"/></g></svg>`},
+ {name:'Flame Knight',svg:`<svg viewBox="0 0 110 130"><g class="leg l"><rect x="36" y="90" width="14" height="30" rx="5" fill="#2b2f3a"/></g><g class="leg r"><rect x="58" y="90" width="14" height="30" rx="5" fill="#2b2f3a"/></g><rect x="24" y="44" width="62" height="52" rx="12" fill="#3a4152" stroke="#14171f" stroke-width="3"/><circle cx="30" cy="48" r="12" fill="#5a6378"/><circle cx="80" cy="48" r="12" fill="#5a6378"/><rect x="40" y="62" width="30" height="8" fill="#ff7a18"/><path d="M34 40a21 21 0 0 1 42 0v14h-42z" fill="#5a6378" stroke="#14171f" stroke-width="3"/><rect x="42" y="42" width="26" height="6" fill="#0b0d12"/><circle cx="48" cy="45" r="2" fill="#ff7a18"/><circle cx="62" cy="45" r="2" fill="#ff7a18"/><path d="M55 12q-14 6-10 22h20q4-16-10-22z" fill="#ff5a1f" class="fl"/><g class="sw"><rect x="86" y="6" width="8" height="66" rx="2" fill="#ffb347" stroke="#c2410c"/><path d="M90 -6q-12 10-4 22h8q8-12-4-22z" fill="#ff7a18" class="fl"/><rect x="80" y="70" width="20" height="7" fill="#7a4b00"/></g></svg>`},
+ {name:'Dragon Lord',svg:`<svg viewBox="0 0 160 120"><g class="wing"><path d="M70 50Q40 0 8 14Q30 34 24 60Q50 56 70 62z" fill="#6d28d9" stroke="#2e1065" stroke-width="3"/></g><ellipse cx="85" cy="68" rx="40" ry="26" fill="#16a34a" stroke="#14532d" stroke-width="3"/><path d="M48 76Q20 96 8 80Q20 110 52 88z" fill="#16a34a" stroke="#14532d" stroke-width="3"/><g class="wing w2"><path d="M96 52Q126 4 154 20Q132 38 138 62Q112 58 96 64z" fill="#7c3aed" stroke="#2e1065" stroke-width="3"/></g><circle cx="122" cy="52" r="20" fill="#22c55e" stroke="#14532d" stroke-width="3"/><path d="M104 36l-4-16 12 8zM126 32l4-16 6 14z" fill="#ffd23f" stroke="#7a4b00" stroke-width="2"/><path d="M108 28l6-12 6 10 6-10 6 12z" fill="#ffd23f" stroke="#7a4b00" stroke-width="2"/><circle cx="128" cy="48" r="4" fill="#fff"/><circle cx="130" cy="48" r="2" fill="#111"/><path d="M138 58q12 0 14-6" stroke="#14532d" stroke-width="3" fill="none"/><path d="M150 56q14 -6 6 -18q-4 10 -14 10z" fill="#ff7a18" class="fl"/><path d="M152 62q18 2 16 -14q-6 10 -18 8z" fill="#ffd23f" class="fl"/></svg>`}
+];
+function walker(ti){const w=WALKERS[ti],d=document.createElement('div');d.className='walker w'+ti;d.innerHTML=w.svg+'<div class="wn">'+w.name+'</div>';return d}
+/* ---- price-tier celebrations ---- */
+const DEF_TIERS=[{max:100,label:'GOOD BUY',gif:''},{max:200,label:'GREAT BUY!',gif:''},{max:300,label:'EPIC BUY!!',gif:''},{max:1e9,label:'LEGENDARY!!!',gif:''}];
+const TIER_FX=[{e:['🪙','✨'],n:22},{e:['🪙','⚔️','⭐'],n:40},{e:['🔥','⚡','👑','🪙'],n:65},{e:['👑','💎','🏆','🔥','⚡','✨'],n:110}];
+const TIER_SAY=['Good buy.','Great buy!','Epic buy!','Legendary buy!'];
+const tiersOf=()=>(S&&S.tiers)||DEF_TIERS;
+function tierIdx(amt){const t=tiersOf();for(let i=0;i<t.length;i++)if(amt<=t[i].max)return i;return t.length-1}
+function celebrate(L){
+  const f=$('#flash'),fb=$('#fb');const sold=L.kind==='sold';const ti=sold?tierIdx(L.amt):0,tier=tiersOf()[ti]||DEF_TIERS[0];
+  f.className='tier'+(sold?ti:'x');
+  const lt=L.tid&&S.teams.find(x=>x.id===L.tid);
+  fb.innerHTML=sold?'<span class="gold">SOLD!</span>':'UNSOLD';
+  if(sold)fb.innerHTML+='<div class="tl">'+tier.label.replace(/[<>&]/g,'')+'</div>';
+  if(sold){const d=document.createElement('div');d.className='to';d.textContent='to '+L.team;fb.append(d)}
+  if(sold&&tier.gif&&/^https:\/\//.test(tier.gif)){const g=document.createElement('img');g.src=tier.gif;g.className='tgif';fb.append(g)}
+  else if(lt&&lt.logo){const g=document.createElement('img');g.src=lt.logo;g.className='tlogo';fb.append(g)}
+  $('#fs').textContent=sold?L.n+' · 🪙 '+rs(L.amt)+' · '+((S&&S.title)||'CNL Auction')+(S&&S.auctioneer?' · Auctioneer: '+S.auctioneer:''):L.n+' got no bids · moving on…';
+  f.style.display='flex';f.querySelectorAll('.conf,.walker').forEach(x=>x.remove());
+  if(sold)f.append(walker(ti));
+  if(sold){const fx=TIER_FX[ti];for(let i=0;i<fx.n;i++){const e=document.createElement('span');e.className='conf';e.textContent=fx.e[i%fx.e.length];e.style.left=Math.random()*100+'%';e.style.animationDelay=Math.random()*1.8+'s';e.style.fontSize=(22+Math.random()*26)+'px';f.append(e)}}
+  clearTimeout(celebrate.t);celebrate.t=setTimeout(()=>f.style.display='none',sold?10000:3500);
+  say(sold?'Sold to '+L.team+'! '+L.n+' for '+L.amt+' rupees. '+TIER_SAY[ti]+' Auction done.':L.n+' unsold.');
+}
 function onState(){
+  {const t=(S&&S.title)||'CNL Auction';$('#ttl').textContent=t;document.title=t;$('#sub').textContent=S&&S.auctioneer?'Auctioneer: '+S.auctioneer:'Clash Nexus League'}
+  document.body.style.backgroundImage=S&&S.bg?'linear-gradient(rgba(8,14,22,.55),rgba(8,14,22,.7)),url('+S.bg+')':'';
   if(!S)return;
-  // sold/unsold banner
-  if(S.last&&S.last.at!==lastFlashKey){lastFlashKey=S.last.at;
-    if(Date.now()-S.last.at-skew<15000){
-      const L=S.last;$('#fb').innerHTML=L.kind==='sold'?'<span class="gold">SOLD!</span>':'UNSOLD';
-      $('#fs').textContent=L.kind==='sold'?L.n+' → '+L.team+' for '+rs(L.amt)+' · Auction done, moving to next player…':L.n+' got no bids · moving on…';
-      const f=$('#flash');f.style.display='flex';clearTimeout(onState.t);onState.t=setTimeout(()=>f.style.display='none',3800);
-      say(L.kind==='sold'?'Sold! '+L.n+' to '+L.team+' for '+L.amt+' rupees. Auction done.':L.n+' unsold.');
-    }}
+  if(S.last&&S.last.at!==lastFlashKey){lastFlashKey=S.last.at;if(Date.now()-S.last.at-skew<15000)celebrate(S.last)}
   if(S.status==='spinning'&&S.spin&&S.spin.at!==lastSpinAt){lastSpinAt=S.spin.at;startSpinAnim()}
 }
 
@@ -144,7 +211,7 @@ function liveCard(){
   if(S.status==='bidding'||(S.status==='spinning'&&!(S.spin&&now()<S.spin.at+S.spin.dur))&&S.cur){
     c.append(h('div',{class:'mut',style:'text-align:center'},S.cur.l+' · base '+rs(S.cur.b)),h('div',{class:'pname'},S.cur.n),
       h('div',{class:'bidamt'},S.cur.ht?rs(S.cur.hi):'No bids yet'),
-      h('div',{style:'text-align:center'},S.cur.ht?'Highest: '+S.teams.find(t=>t.id===S.cur.ht).name:'Opening at '+rs(S.cur.b)),
+      h('div',{style:'text-align:center'},S.cur.ht?['Highest: ',logo(S.teams.find(t=>t.id===S.cur.ht),24),S.teams.find(t=>t.id===S.cur.ht).name]:'Opening at '+rs(S.cur.b)),
       h('div',{class:'timer',id:'tm'},Math.ceil(remaining()/1000)+'s'),h('div',{class:'bar',id:'bar'},h('i')))}
   else if(S.status==='spinning')c.append(h('div',{class:'pname mut'},'Spinning…'));
   else if(S.last)c.append(h('div',{class:'pname'},S.last.kind==='sold'?'SOLD: '+S.last.n:'UNSOLD: '+S.last.n),
@@ -155,24 +222,27 @@ function wheelCard(){const c=h('div',{class:'card'});
   c.append(h('div',{id:'wheelbox'},h('div',{id:'ptr'}),h('canvas',{id:'wheel',width:600,height:600})),
     h('div',{class:'mut',style:'text-align:center;margin-top:8px'},S.pool.length+' players in pool · '+S.unsold.length+' unsold'));
   setTimeout(restWheel,0);return c}
+function tiles(){const w=h('div',{class:'tiles'});
+  S.teams.forEach(t=>{const ti=tinfo(t),hi=S.cur&&S.cur.ht===t.id;
+    w.append(h('div',{class:'tile'+(hi?' hi':'')},h('div',{class:'crest',style:t.logo?'background-image:url('+t.logo+')':''},t.logo?'':'🛡️'),h('b',{},t.name),h('div',{class:'mut',style:'font-size:13px'},'🪙 '+ti.left+' · 👥 '+t.players.length+'/'+S.cfg.squad),hi?h('div',{class:'gold'},'👑 '+rs(S.cur.hi)):null))});return w}
 function teamsCard(){const c=h('div',{class:'card'});
   S.teams.forEach(t=>{const ti=tinfo(t);
-    c.append(h('div',{style:'margin-bottom:12px'},h('div',{class:'row',style:'justify-content:space-between'},h('b',{},t.name),h('span',{class:'stats'},h('span',{},'Purse ',h('b',{},rs(ti.left))),h('span',{},'Spots ',h('b',{},ti.slots)),h('span',{},'Max bid ',h('b',{},rs(ti.maxBid))))),
+    c.append(h('div',{style:'margin-bottom:12px'},h('div',{class:'row',style:'justify-content:space-between'},h('b',{},logo(t,26),t.name),h('span',{class:'stats'},h('span',{},'Purse ',h('b',{},rs(ti.left))),h('span',{},'Spots ',h('b',{},ti.slots)),h('span',{},'Max bid ',h('b',{},rs(ti.maxBid))))),
       h('table',{},t.players.map(p=>h('tr',{},h('td',{},p.n),h('td',{},h('span',{class:'tag '+p.k},p.k==='L'?'Leader':p.k==='R'?'Retained':p.l)),h('td',{style:'text-align:right'},p.k==='L'?'free':rs(p.p)))))))});return c}
 function logCard(){return h('div',{class:'card'},h('b',{},'Activity'),h('div',{class:'log'},S.log.map(l=>h('div',{},new Date(l.t-skew).toLocaleTimeString(),' · ',l.m))))}
 
-function watchView(m){m.append(h('div',{class:'grid'},h('div',{},wheelCard(),liveCard()),h('div',{},teamsCard(),logCard())))}
+function watchView(m){m.append(tiles(),h('div',{class:'grid'},h('div',{},wheelCard(),liveCard()),h('div',{},teamsCard(),logCard())))}
 
 function capView(m){
   if(role==='spectator'||!myTeam){
     const sel=h('select',{},S.teams.map(t=>h('option',{value:t.id},t.name))),pin=h('input',{placeholder:'Team PIN',inputmode:'numeric',maxlength:4,style:'width:110px'});
     const go=()=>{LS.set('cnl_cap',JSON.stringify({team:sel.value,pin:pin.value}));send({type:'loginCaptain',team:sel.value,pin:pin.value})};
     pin.onkeydown=e=>{if(e.key==='Enter')go()};
-    m.append(h('div',{class:'card'},h('h3',{style:'margin-top:0'},'Captain login'),h('div',{class:'row'},sel,pin,h('button',{class:'pri',onclick:go},'Enter')),h('p',{class:'mut'},'Ask the host for your team PIN.')));return}
+    m.append(h('div',{class:'card'},h('h3',{style:'margin-top:0'},'Leader login'),h('div',{class:'row'},sel,pin,h('button',{class:'pri',onclick:go},'Enter')),h('p',{class:'mut'},'Ask the host for your team PIN.')));return}
   const t=S.teams.find(x=>x.id===myTeam),ti=tinfo(t);
-  m.append(h('div',{class:'card'},h('div',{class:'row',style:'justify-content:space-between'},h('b',{style:'font-size:20px'},t.name),h('button',{onclick:()=>{LS.del('cnl_cap');send({type:'logout'})}},'Leave')),
+  m.append(h('div',{class:'card'},h('div',{class:'row',style:'justify-content:space-between'},h('b',{style:'font-size:20px'},logo(t,36),t.name),h('button',{onclick:()=>{LS.del('cnl_cap');send({type:'logout'})}},'Leave')),
     h('div',{class:'stats'},h('span',{},'Purse ',h('b',{},rs(ti.left))),h('span',{},'Spots ',h('b',{},ti.slots)),h('span',{},'Max bid ',h('b',{},rs(ti.maxBid))))));
-  m.append(liveCard());
+  m.append(tiles(),liveCard());
   if(S.status==='bidding'){const mine=S.cur.ht===myTeam,mn=minNext();
     const bt=(label,amt)=>h('button',{class:'pri big',disabled:mine||S.cur.paused||amt>ti.maxBid||amt<mn,onclick:()=>send({type:'bid',amt})},label);
     const row=h('div',{class:'row'});
@@ -205,14 +275,30 @@ function hostView(m){
     b('Return unsold to pool ('+S.unsold.length+')',{type:'respinUnsold'},{disabled:!S.unsold.length}),
     S.nextAt?b('Cancel auto-next',{type:'cancelNext'}):null),
     h('div',{class:'mut',id:'nx',style:'margin-top:8px'})));
-  m.append(liveCard());
+  m.append(tiles(),h('div',{class:'grid'},wheelCard(),liveCard()));
   if(bid){const tsel=h('select',{},S.teams.map(t=>h('option',{value:t.id},t.name))),ai=h('input',{type:'number',step:10,placeholder:'Amount',value:minNext(),style:'width:100px'});
-    m.append(h('div',{class:'card'},h('b',{},'Place bid for a captain'),h('div',{class:'row',style:'margin-top:8px'},tsel,ai,h('button',{class:'pri',onclick:()=>send({type:'hostBid',team:tsel.value,amt:Number(ai.value)})},'Bid'))))}
+    m.append(h('div',{class:'card'},h('b',{},'Place bid for a leader'),h('div',{class:'row',style:'margin-top:8px'},tsel,ai,h('button',{class:'pri',onclick:()=>send({type:'hostBid',team:tsel.value,amt:Number(ai.value)})},'Bid'))))}
   // settings
   const cf={};const fld=(k,l)=>{cf[k]=h('input',{type:'number',value:S.cfg[k],style:'width:70px',disabled:!idle});return h('label',{},l+' ',cf[k])};
   const auto=h('input',{type:'checkbox',checked:S.cfg.auto?'checked':null});auto.checked=!!S.cfg.auto;
   m.append(h('div',{class:'card'},h('b',{},'Settings'),h('div',{class:'row',style:'margin:8px 0'},fld('purse','Purse'),fld('squad','Squad'),fld('timer','First timer s'),fld('bump','Bid resets to s'),fld('reserve','Min base'),h('label',{},auto,' Auto next player'),
     h('button',{disabled:!idle,onclick:()=>{const c={auto:auto.checked};Object.keys(cf).forEach(k=>c[k]=cf[k].value);send({type:'cfg',cfg:c});toast('Saved')}},'Save'))));
+  const ti1=h('input',{value:S.title||'CNL Auction',style:'width:240px'}),au=h('input',{value:S.auctioneer||'',placeholder:'Auctioneer name',style:'width:180px'});
+  m.append(h('div',{class:'card'},h('b',{},'Auction details'),h('div',{class:'row',style:'margin-top:8px'},h('label',{},'Auction name ',ti1),h('label',{},'Auctioneer ',au),h('button',{class:'pri',onclick:()=>{send({type:'setMeta',title:ti1.value,auctioneer:au.value});toast('Saved')}},'Save'))));
+  const T=tiersOf().map(t=>Object.assign({},t));
+  m.append(h('div',{class:'card'},h('b',{},'Sold celebrations by price'),h('div',{class:'mut'},'Pick a text and (optional) GIF link per price level. Leave GIF empty to use the built-in animation + team logo.'),
+    T.map((t,i)=>{const last=i===T.length-1,mx=h('input',{type:'number',value:last?'':t.max,placeholder:'and above',disabled:last,style:'width:90px'}),lb=h('input',{value:t.label,style:'width:150px'}),gf=h('input',{value:t.gif||'',placeholder:'https://… .gif link',style:'width:260px'});t._i={mx,lb,gf};
+      return h('div',{class:'row',style:'margin-top:6px'},h('span',{class:'tag'},last?'Above':'Up to Rs'),mx,lb,gf,h('button',{onclick:()=>celebrate({kind:'sold',n:'Test Player',team:'Demo Team',amt:last?(T[i-1].max+10):t.max,at:0,tid:null,_tier:i})},'Preview'))}),
+    h('button',{class:'pri',style:'margin-top:8px',onclick:()=>send({type:'setTiers',tiers:T.map((t,i)=>({max:i===T.length-1?1e9:Number(t._i.mx.value)||t.max,label:t._i.lb.value,gif:t._i.gf.value.trim()}))})},'Save celebrations')));
+  const bgi=h('input',{placeholder:'https://… image link',value:S.bg||'',style:'width:280px'});
+  m.append(h('div',{class:'card'},h('b',{},'Background image'),h('div',{class:'row',style:'margin-top:8px'},bgi,h('button',{onclick:()=>send({type:'setBg',url:bgi.value})},'Set'),h('button',{onclick:()=>send({type:'setBg',url:''})},'Clear')),h('div',{class:'mut'},'Paste a link to any image (your own art / a photo). Leave empty for the default theme.')));
+  // edit teams & players
+  m.append(h('div',{class:'card'},h('b',{},'Edit teams & team players'),
+    S.teams.map(t=>{const tn=h('input',{value:t.name,style:'width:170px'}),lf=h('input',{type:'file',accept:'image/*',onchange:e=>{const f=e.target.files[0];if(f)resizeImg(f,d=>send({type:'setLogo',team:t.id,logo:d}))}});
+      return h('div',{style:'border-top:1px solid var(--line);padding:10px 0'},
+        h('div',{class:'row'},logo(t,40),tn,h('button',{onclick:()=>send({type:'renameTeam',team:t.id,name:tn.value})},'Rename'),h('label',{class:'mut'},'Logo ',lf),t.logo&&h('button',{class:'dng',onclick:()=>send({type:'setLogo',team:t.id,logo:null})},'Remove logo')),
+        t.players.map((p,i)=>{const pn=h('input',{value:p.n,style:'width:150px'}),pl=h('select',{},['Legend 1','Legend 2','Legend 3','Dragon 30'].map(x=>h('option',{selected:x===p.l?'selected':null},x))),pp=h('input',{type:'number',value:p.p,step:10,style:'width:70px',disabled:p.k==='L'});
+          return h('div',{class:'row',style:'margin-top:6px;margin-left:16px'},h('span',{class:'tag '+p.k},p.k==='L'?'Leader':p.k==='R'?'Retained':'Bought'),pn,pl,h('label',{},'Rs ',pp),h('button',{disabled:!idle,onclick:()=>send({type:'editPlayer',team:t.id,idx:i,name:pn.value,level:pl.value,price:Number(pp.value)})},'Save'))})) })));
   // manage players
   const nm=h('input',{placeholder:'Player name',style:'width:150px'}),lv=h('select',{},['Legend 1','Legend 2','Legend 3','Dragon 30'].map(x=>h('option',{},x))),bs=h('input',{type:'number',value:50,step:10,style:'width:70px',title:'Base price (pool) / price paid (team)'});
   const to=h('select',{},h('option',{value:'pool'},'Auction pool'),S.teams.map(t=>h('option',{value:t.id},'Team: '+t.name)));
@@ -224,7 +310,7 @@ function hostView(m){
     h('div',{class:'mut',style:'margin-top:8px'},'Team players'),
     S.teams.map(t=>h('div',{style:'margin:4px 0'},h('b',{},t.name+': '),h('span',{class:'row',style:'display:inline-flex'},t.players.map((p,i)=>h('span',{class:'tag'},p.n+(p.p?' ('+p.p+')':'')+' ',del({type:'removePlayer',from:t.id,idx:i},p.n))))))));
   // PINs
-  m.append(h('div',{class:'card'},h('b',{},'Captain PINs (share privately)'),h('table',{},S.teams.map(t=>h('tr',{},h('td',{},t.name),h('td',{},h('b',{class:'gold'},PINS&&PINS[t.id]||'')),h('td',{},h('button',{onclick:()=>send({type:'newPin',team:t.id})},'New PIN')))))));
+  m.append(h('div',{class:'card'},h('b',{},'Leader PINs (share privately)'),h('table',{},S.teams.map(t=>h('tr',{},h('td',{},t.name),h('td',{},h('b',{class:'gold'},PINS&&PINS[t.id]||'')),h('td',{},h('button',{onclick:()=>send({type:'newPin',team:t.id})},'New PIN')))))));
   const txt=()=>'CNL Auction results\n\n'+S.teams.map(t=>{const ti=tinfo(t);return t.name+' (purse left '+rs(ti.left)+')\n'+t.players.map(p=>'  - '+p.n+' ['+p.l+'] '+(p.k==='L'?'Leader':rs(p.p)+(p.k==='R'?' (retained)':''))).join('\n')}).join('\n\n');
   m.append(h('div',{class:'card'},h('div',{class:'row'},h('button',{onclick:()=>{navigator.clipboard.writeText(txt());toast('Results copied')}},'Copy results'),
     h('button',{onclick:()=>{send({type:'logout'});LS.del('cnl_tok')}},'Host logout'),
