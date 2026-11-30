@@ -1,4 +1,4 @@
-// Clashbrotherwood Auction server — server-authoritative state, WebSocket sync.
+// CNN Auction server — server-authoritative state, WebSocket sync.
 const express = require('express');
 const http = require('http');
 const crypto = require('crypto');
@@ -32,14 +32,14 @@ const newPin = () => String(1000 + rnd(9000));
 const PUB_DIR = () => [path.join(__dirname, 'public'), __dirname].find(d => fs.existsSync(path.join(d, 'index.html'))) || __dirname;
 function build(purse) {
   return {
-    cfg: { purse, squad: 5, reserve: 50, timer: 20, bump: 15, auto: true, incs: [10, 20, 50] },
+    cfg: { purse, squad: 5, reserve: 50, timer: 20, bump: 15, auto: true, needLeader: true, incs: [10, 20, 50] },
     teams: SEED.teams.map(t => ({
       id: t.id, name: t.name, ...(fs.existsSync(path.join(PUB_DIR(), 'logos', t.id + '.jpg')) ? { logo: '/logos/' + t.id + '.jpg' } : {}),
       players: t.players.map(p => ({ n: p[0], l: p[1], k: p[2], p: p[2] === 'R' ? RETENTION_COST : 0 })),
     })),
     pool: SEED.auction.map((p, i) => ({ id: 'a' + i, n: p[0], l: p[1], b: p[2] })),
     tiers: [{ max: 100, label: 'GOOD BUY', gif: '' }, { max: 200, label: 'GREAT BUY!', gif: '' }, { max: 300, label: 'EPIC BUY!!', gif: '' }, { max: 1e9, label: 'LEGENDARY!!!', gif: '' }],
-    title: 'Clashbrotherwood Auction', auctioneer: '',
+    title: 'CNN Auction', auctioneer: '',
     unsold: [], cur: null, status: 'idle', last: null, spin: null, nextAt: 0, log: [], seq: 0, undo: null,
   };
 }
@@ -60,7 +60,11 @@ function save() {
   if (now - lastSave < 400) return; lastSave = now;
   fs.writeFile(DATA, JSON.stringify({ S, PINS }), () => {});
 }
-function lg(m) { S.log.unshift({ t: Date.now(), m }); S.log.length = Math.min(S.log.length, 60); }
+function lg(m, k, ex) {
+  const t = Date.now(); S.log.unshift({ t, m }); S.log.length = Math.min(S.log.length, 60);
+  k = k || (m.startsWith('SOLD') ? 'sold' : m.startsWith('UNSOLD') ? 'unsold' : m.startsWith('Spin') ? 'spin' : / bids Rs /.test(m) ? 'bid' : 'info');
+  (S.full = S.full || []).push(Object.assign({ t, k, m }, ex || {})); if (S.full.length > 5000) S.full.shift();
+}
 
 function tinfo(t) {
   const spent = t.players.reduce((a, p) => a + p.p, 0);
@@ -90,10 +94,11 @@ function applyBid(teamId, amt) {
   S.cur.hi = amt; S.cur.ht = teamId;
   S.cur.end = Date.now() + S.cfg.bump * 1000;       // every bid resets clock to exactly 15 s
   S.cur.hist.unshift({ t: teamId, a: amt });
-  lg(t.name + ' bids Rs ' + amt + ' for ' + S.cur.n);
+  const ld = t.players.find(p => p.k === 'L'); lg(t.name + (ld ? ' (' + ld.n + ')' : '') + ' bids Rs ' + amt + ' for ' + S.cur.n, 'bid', { player: S.cur.n, team: t.name, amt });
 }
 
 function startSpin() {
+  if (S.cfg.needLeader !== false && !presence().leaders.length) return 'Need at least 1 leader online to spin';
   if (S.status === 'spinning' || S.status === 'bidding') return 'A player is already live';
   if (!S.pool.length) return 'No players left in the pool';
   const i = rnd(S.pool.length), p = S.pool[i];
@@ -119,13 +124,13 @@ function finalize() {
     S.pool = S.pool.filter(x => x.id !== c.id);
     S.last = { kind: 'sold', n: c.n, l: c.l, team: t.name, tid: t.id, amt: c.hi, at: Date.now() };
     S.undo = { c: JSON.parse(JSON.stringify(c)), tid: t.id };
-    lg('SOLD: ' + c.n + ' → ' + t.name + ' for Rs ' + c.hi);
+    lg('SOLD: ' + c.n + ' → ' + t.name + ' for Rs ' + c.hi, 'sold', { player: c.n, team: t.name, amt: c.hi });
   } else {
     S.pool = S.pool.filter(x => x.id !== c.id);
     S.unsold.push({ id: c.id, n: c.n, l: c.l, b: c.b });
     S.last = { kind: 'unsold', n: c.n, l: c.l, at: Date.now() };
     S.undo = null;
-    lg('UNSOLD: ' + c.n);
+    lg('UNSOLD: ' + c.n, 'unsold', { player: c.n });
   }
   S.cur = null; S.status = 'idle';
   S.nextAt = (S.cfg.auto && S.pool.length) ? Date.now() + SOLD_MS : 0;
@@ -137,7 +142,7 @@ function tick() {
   let ch = false;
   if (S.status === 'spinning' && now >= S.spin.at + S.spin.dur + 1200) { beginBidding(); ch = true; }
   else if (S.status === 'bidding' && !S.cur.paused && now >= S.cur.end) { finalize(); ch = true; }
-  else if (S.status === 'idle' && S.nextAt && now >= S.nextAt) { S.nextAt = 0; if (!startSpin()) ch = true; }
+  else if (S.status === 'idle' && S.nextAt && now >= S.nextAt) { S.nextAt = 0; if (!startSpin()) ch = true; else if (S.pool.length) { S.nextAt = now + 3000; ch = true; } }
   if (ch) { save(); broadcast(); }
 }
 
@@ -150,10 +155,15 @@ app.get('/healthz', (q, r) => r.send('ok'));
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-const pub = () => S && Object.assign({}, S, { undo: !!S.undo });
+const pub = () => S && Object.assign({}, S, { undo: !!S.undo, full: undefined });
 function send(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function presence() {
+  const leaders = new Set(); wss.clients.forEach(w => { if (w.role === 'captain' && w.team) leaders.add(w.team); });
+  return { viewers: wss.clients.size, leaders: [...leaders] };
+}
+let pt = null; function schedPresence() { if (pt) return; pt = setTimeout(() => { pt = null; broadcast(); }, 250); }
 function view(ws) {
-  return { type: 'state', now: Date.now(), S: pub(), role: ws.role, team: ws.team || null, pins: ws.role === 'host' ? PINS : null };
+  return { type: 'state', now: Date.now(), presence: presence(), S: pub(), role: ws.role, team: ws.team || null, pins: ws.role === 'host' ? PINS : null };
 }
 function broadcast() { wss.clients.forEach(ws => send(ws, view(ws))); }
 
@@ -170,7 +180,8 @@ function fail(ip) { const f = fails.get(ip) || { n: 0, until: 0 }; f.n++; f.unti
 wss.on('connection', (ws, req) => {
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   ws.role = 'spectator'; ws.team = null;
-  send(ws, view(ws));
+  ws.on('close', schedPresence);
+  send(ws, view(ws)); schedPresence();
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const err = e => send(ws, { type: 'err', msg: e });
@@ -191,11 +202,12 @@ wss.on('connection', (ws, req) => {
     }
     if (m.type === 'loginCaptain') {
       if (throttled(ip)) return err('Too many attempts. Wait a minute.');
-      if (S && PINS[m.team] && safeEq(PINS[m.team], m.pin)) { ws.role = ws.role === 'host' ? 'host' : 'captain'; ws.team = m.team; send(ws, view(ws)); }
+      if (S && PINS[m.team] && safeEq(PINS[m.team], m.pin)) { ws.role = ws.role === 'host' ? 'host' : 'captain'; ws.team = m.team; send(ws, view(ws)); schedPresence(); }
       else { fail(ip); err('Wrong team PIN'); }
       return;
     }
-    if (m.type === 'logout') { ws.role = 'spectator'; ws.team = null; send(ws, view(ws)); return; }
+    if (m.type === 'getLog') { if (S) send(ws, { type: 'log', rows: S.full || [] }); return; }
+    if (m.type === 'logout') { ws.role = 'spectator'; ws.team = null; send(ws, view(ws)); schedPresence(); return; }
 
     if (m.type === 'bid') {
       if (!S || !ws.team) return err('Log in as a leader first');
@@ -230,7 +242,7 @@ wss.on('connection', (ws, req) => {
           S.undo = null; S.last = null; S.nextAt = 0;
         } break;
       case 'respinUnsold': S.pool.push(...S.unsold); S.unsold = []; lg('Unsold players returned to pool'); break;
-      case 'cfg': if (S.status === 'idle') { const c = m.cfg || {}; ['purse', 'squad', 'timer', 'bump', 'reserve'].forEach(k => { const v = Number(c[k]); if (v > 0) S.cfg[k] = v; }); if (typeof c.auto === 'boolean') { S.cfg.auto = c.auto; if (!c.auto) S.nextAt = 0; } } break;
+      case 'cfg': if (S.status === 'idle') { const c = m.cfg || {}; ['purse', 'squad', 'timer', 'bump', 'reserve'].forEach(k => { const v = Number(c[k]); if (v > 0) S.cfg[k] = v; }); if (typeof c.needLeader === 'boolean') S.cfg.needLeader = c.needLeader; if (typeof c.auto === 'boolean') { S.cfg.auto = c.auto; if (!c.auto) S.nextAt = 0; } } break;
       case 'addPlayer': {
         if (S.status !== 'idle') return err('Add/remove players between auctions (while idle)');
         const n = String(m.name || '').trim().slice(0, 40), l = String(m.level || 'Legend 3').slice(0, 20), b = Number(m.base) || 50;
@@ -260,7 +272,8 @@ wss.on('connection', (ws, req) => {
         const out = []; for (let i = 0; i < 4; i++) { const t = T[i]; const gif = String(t.gif || '').trim(); if (gif && !/^https:\/\/[^\s'"()]+$/.test(gif)) return err('GIF must be a full https:// link');
           out.push({ max: i === 3 ? 1e9 : Math.max(0, Number(t.max) || 0), label: String(t.label || '').slice(0, 24) || 'SOLD', gif }); }
         for (let i = 1; i < 3; i++) if (out[i].max <= out[i - 1].max) return err('Price limits must increase'); S.tiers = out; lg('Celebrations updated'); break; }
-      case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || 'Clashbrotherwood Auction'; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
+      case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || 'CNN Auction'; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
+      case 'setMainLogo': { if (m.logo === null) delete S.mainLogo; else if (typeof m.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(m.logo) && m.logo.length < 110000) S.mainLogo = m.logo; else return err('Logo too large or not PNG/JPG'); break; }
       case 'cancelNext': S.nextAt = 0; break;
       case 'newPin': if (PINS[m.team]) PINS[m.team] = newPin(); break;
       case 'reset': S = null; PINS = {}; break;
