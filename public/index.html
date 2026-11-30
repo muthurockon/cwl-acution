@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CNL Auction – Clash Nexus League</title>
+<style>
+:root{--bg:#0d0a18;--card:#1a1430;--card2:#241c42;--line:#34295e;--tx:#f1eefb;--mut:#a79fc9;--gold:#f5c542;--red:#e5484d;--grn:#3ccf91;--pur:#8b5cf6}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:9px 14px;background:var(--card2);color:var(--tx);border:1px solid var(--line)}
+button:hover:not(:disabled){border-color:var(--gold)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.pri{background:var(--gold);color:#201500;border-color:var(--gold);font-weight:700}
+button.dng{background:#3a1519;border-color:#6b2128;color:#ffb4b8}
+button.big{font-size:18px;padding:12px 20px}
+input,select{font:inherit;background:#120d24;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);background:#120d24;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px}header h1 span{color:var(--gold)}
+.tabs{display:flex;gap:6px}.tabs button.on{background:var(--pur);border-color:var(--pur)}
+main{max-width:1100px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.mut{color:var(--mut)}.gold{color:var(--gold)}.stats span{margin-right:14px;color:var(--mut)}.stats b{color:var(--tx)}
+#wheelbox{position:relative;max-width:420px;margin:0 auto}
+canvas{width:100%;height:auto;display:block}
+#ptr{position:absolute;left:50%;top:-4px;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:28px solid var(--gold);z-index:2}
+.timer{font-size:64px;font-weight:800;text-align:center;line-height:1}
+.timer.low{color:var(--red)}
+.bar{height:8px;background:#120d24;border-radius:5px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--grn);transition:width .25s linear}
+.pname{font-size:30px;font-weight:800;text-align:center}
+.bidamt{font-size:34px;font-weight:800;color:var(--gold);text-align:center}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--card2);color:var(--mut)}
+.tag.L{background:#3b2a07;color:var(--gold)}.tag.R{background:#10303a;color:#6fd3ea}
+#flash{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,10,24,.88);z-index:20;text-align:center;padding:20px}
+#flash .b{font-size:clamp(40px,10vw,96px);font-weight:900}
+.log{max-height:200px;overflow:auto;font-size:13px;color:var(--mut)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#3a1519;border:1px solid #6b2128;color:#ffd5d7;padding:10px 16px;border-radius:10px;z-index:30}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:6px}.dot.ok{background:var(--grn)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏆 <span>CNL</span> Auction <small class="mut">Clash Nexus League</small></h1>
+  <div class="row"><span id="conn" class="mut"><i class="dot"></i>connecting…</span>
+  <div class="tabs"><button data-t="watch" class="on">Watch</button><button data-t="cap">Captain</button><button data-t="host">Host</button></div></div>
+</header>
+<main id="main"></main>
+<div id="flash"><div><div class="b" id="fb"></div><div id="fs" style="font-size:24px;margin-top:10px"></div></div></div>
+<div id="toast" class="toast" style="display:none"></div>
+<script>
+const $=s=>document.querySelector(s);
+function h(tag,a,...k){const e=document.createElement(tag);for(const[x,v]of Object.entries(a||{})){if(x==='class')e.className=v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else if(x==='disabled')e.disabled=!!v;else if(v!==false&&v!=null)e.setAttribute(x,v)}for(const c of k.flat(2)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+const rs=n=>'Rs '+n;
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
+
+let ws,S=null,role='spectator',myTeam=null,PINS=null,skew=0,tab='watch',rot=0,voice=true;
+let customVal='',lastFlashKey=null,lastSpinAt=null;
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onopen=()=>{setConn(true);const tok=LS.get('cnl_tok');if(tok)send({type:'resumeHost',tok});const c=JSON.parse(LS.get('cnl_cap')||'null');if(c)send({type:'loginCaptain',team:c.team,pin:c.pin})};
+  ws.onclose=()=>{setConn(false);setTimeout(connect,1500)};
+  ws.onmessage=ev=>{const m=JSON.parse(ev.data);
+    if(m.type==='state'){skew=Date.now()-m.now;S=m.S;role=m.role;myTeam=m.team;PINS=m.pins;
+      if(role==='host'&&S)LS.set('cnl_backup',JSON.stringify({S,PINS}));
+      onState();render()}
+    else if(m.type==='err')toast(m.msg);
+    else if(m.type==='token'){if(m.tok)LS.set('cnl_tok',m.tok);else LS.del('cnl_tok')}};
+}
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+function setConn(ok){$('#conn').innerHTML='<i class="dot '+(ok?'ok':'')+'"></i>'+(ok?(role==='host'?'host':role==='captain'?'captain':'live'):'reconnecting…')}
+const now=()=>Date.now()-skew;
+const remaining=()=>{if(!S||!S.cur)return 0;return S.cur.paused?S.cur.left:Math.max(0,S.cur.end-now())};
+
+/* ---- rules (display only; server enforces) ---- */
+function tinfo(t){const spent=t.players.reduce((a,p)=>a+p.p,0),slots=S.cfg.squad-t.players.length,left=S.cfg.purse-spent;return{spent,left,slots,maxBid:slots<=0?0:Math.max(0,left-S.cfg.reserve*(slots-1))}}
+const minNext=()=>S.cur.ht?S.cur.hi+S.cfg.incs[0]:S.cur.b;
+const HOST=()=>role==='host';
+
+/* ---- speech + beep ---- */
+function say(t){if(!voice||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+function onState(){
+  if(!S)return;
+  // sold/unsold banner
+  if(S.last&&S.last.at!==lastFlashKey){lastFlashKey=S.last.at;
+    if(Date.now()-S.last.at-skew<15000){
+      const L=S.last;$('#fb').innerHTML=L.kind==='sold'?'<span class="gold">SOLD!</span>':'UNSOLD';
+      $('#fs').textContent=L.kind==='sold'?L.n+' → '+L.team+' for '+rs(L.amt)+' · Auction done, moving to next player…':L.n+' got no bids · moving on…';
+      const f=$('#flash');f.style.display='flex';clearTimeout(onState.t);onState.t=setTimeout(()=>f.style.display='none',3800);
+      say(L.kind==='sold'?'Sold! '+L.n+' to '+L.team+' for '+L.amt+' rupees. Auction done.':L.n+' unsold.');
+    }}
+  if(S.status==='spinning'&&S.spin&&S.spin.at!==lastSpinAt){lastSpinAt=S.spin.at;startSpinAnim()}
+}
+
+/* ---- wheel ---- */
+let anim=null;
+const COLS=['#8b5cf6','#f5c542','#3ccf91','#e5484d','#38bdf8','#f97316','#ec4899','#a3e635'];
+function drawWheel(names,r){
+  const c=$('#wheel');if(!c)return;const x=c.getContext('2d'),W=c.width,R=W/2-6;x.clearRect(0,0,W,W);
+  const n=Math.max(names.length,1),a=2*Math.PI/n;x.save();x.translate(W/2,W/2);
+  for(let i=0;i<n;i++){x.beginPath();x.moveTo(0,0);x.arc(0,0,R,r+i*a-Math.PI/2,r+(i+1)*a-Math.PI/2);x.closePath();x.fillStyle=COLS[i%COLS.length];x.fill();x.strokeStyle='#0d0a18';x.lineWidth=2;x.stroke();
+    x.save();x.rotate(r+(i+.5)*a-Math.PI/2);x.fillStyle='#10091f';x.font='bold '+Math.max(11,Math.min(20,300/n+4))+'px system-ui';x.textAlign='right';x.fillText(names[i]||'',R-14,5);x.restore()}
+  x.beginPath();x.arc(0,0,26,0,7);x.fillStyle='#0d0a18';x.fill();x.strokeStyle='#f5c542';x.lineWidth=3;x.stroke();x.restore()}
+function startSpinAnim(){
+  const sp=S.spin,n=sp.wheel.length,a=2*Math.PI/n,final=2*Math.PI*7-(sp.idx+.5)*a;
+  cancelAnimationFrame(anim);
+  const step=()=>{const t=Math.min(1,(now()-sp.at)/sp.dur),e=1-Math.pow(1-t,4);rot=final*e;drawWheel(sp.wheel,rot);if(t<1)anim=requestAnimationFrame(step);else render()};step()}
+function restWheel(){
+  if(!S)return;const names=S.status==='spinning'&&S.spin?S.spin.wheel:S.pool.map(p=>p.n);
+  if(S.status==='spinning'&&S.spin){const sp=S.spin,n=sp.wheel.length,a=2*Math.PI/n;if(now()>=sp.at+sp.dur)rot=2*Math.PI*7-(sp.idx+.5)*a}
+  drawWheel(names,S.status==='spinning'?rot:0)}
+
+/* ---- per-frame timer ---- */
+setInterval(()=>{
+  const el=$('#tm');if(!el||!S||!S.cur)return;
+  if(S.status==='bidding'){const r=remaining(),s=Math.ceil(r/1000);el.textContent=s+'s'+(S.cur.paused?' ⏸':'');el.className='timer'+(s<=5?' low':'');
+    const bar=$('#bar i');if(bar)bar.style.width=Math.min(100,r/(S.cfg.bump*1000)*100)+'%';
+    if(s<=3&&s>0&&el.dataset.s!==String(s)&&!S.cur.paused){el.dataset.s=s;say(s===3?'Going once':s===2?'Going twice':'Final call')}}
+  const nx=$('#nx');if(nx&&S.nextAt)nx.textContent='Next player in '+Math.max(0,Math.ceil((S.nextAt-now())/1000))+'s'
+},200);
+
+/* ---- views ---- */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));render()});
+
+function render(){
+  setConn(ws&&ws.readyState===1);
+  const m=$('#main');
+  if(document.activeElement&&['INPUT','SELECT'].includes(document.activeElement.tagName)&&m.contains(document.activeElement)&&tab!=='watch')return; // don't clobber typing
+  m.innerHTML='';
+  if(!S){
+    if(tab==='host'&&HOST()){m.append(setupCard());return}
+    m.append(h('div',{class:'card'},'No auction is running yet. The host needs to log in (Host tab) and create it.'));
+    if(tab==='host')m.append(hostLogin());return}
+  if(tab==='watch')watchView(m);else if(tab==='cap')capView(m);else hostView(m);
+}
+function liveCard(){
+  const c=h('div',{class:'card'});
+  if(S.status==='bidding'||(S.status==='spinning'&&!(S.spin&&now()<S.spin.at+S.spin.dur))&&S.cur){
+    c.append(h('div',{class:'mut',style:'text-align:center'},S.cur.l+' · base '+rs(S.cur.b)),h('div',{class:'pname'},S.cur.n),
+      h('div',{class:'bidamt'},S.cur.ht?rs(S.cur.hi):'No bids yet'),
+      h('div',{style:'text-align:center'},S.cur.ht?'Highest: '+S.teams.find(t=>t.id===S.cur.ht).name:'Opening at '+rs(S.cur.b)),
+      h('div',{class:'timer',id:'tm'},Math.ceil(remaining()/1000)+'s'),h('div',{class:'bar',id:'bar'},h('i')))}
+  else if(S.status==='spinning')c.append(h('div',{class:'pname mut'},'Spinning…'));
+  else if(S.last)c.append(h('div',{class:'pname'},S.last.kind==='sold'?'SOLD: '+S.last.n:'UNSOLD: '+S.last.n),
+      S.last.kind==='sold'&&h('div',{class:'bidamt'},rs(S.last.amt)+' → '+S.last.team),h('div',{class:'mut',id:'nx',style:'text-align:center'}));
+  else c.append(h('div',{class:'pname mut'},S.pool.length?'Waiting for host to spin':'Auction finished'));
+  return c}
+function wheelCard(){const c=h('div',{class:'card'});
+  c.append(h('div',{id:'wheelbox'},h('div',{id:'ptr'}),h('canvas',{id:'wheel',width:600,height:600})),
+    h('div',{class:'mut',style:'text-align:center;margin-top:8px'},S.pool.length+' players in pool · '+S.unsold.length+' unsold'));
+  setTimeout(restWheel,0);return c}
+function teamsCard(){const c=h('div',{class:'card'});
+  S.teams.forEach(t=>{const ti=tinfo(t);
+    c.append(h('div',{style:'margin-bottom:12px'},h('div',{class:'row',style:'justify-content:space-between'},h('b',{},t.name),h('span',{class:'stats'},h('span',{},'Purse ',h('b',{},rs(ti.left))),h('span',{},'Spots ',h('b',{},ti.slots)),h('span',{},'Max bid ',h('b',{},rs(ti.maxBid))))),
+      h('table',{},t.players.map(p=>h('tr',{},h('td',{},p.n),h('td',{},h('span',{class:'tag '+p.k},p.k==='L'?'Leader':p.k==='R'?'Retained':p.l)),h('td',{style:'text-align:right'},p.k==='L'?'free':rs(p.p)))))))});return c}
+function logCard(){return h('div',{class:'card'},h('b',{},'Activity'),h('div',{class:'log'},S.log.map(l=>h('div',{},new Date(l.t-skew).toLocaleTimeString(),' · ',l.m))))}
+
+function watchView(m){m.append(h('div',{class:'grid'},h('div',{},wheelCard(),liveCard()),h('div',{},teamsCard(),logCard())))}
+
+function capView(m){
+  if(role==='spectator'||!myTeam){
+    const sel=h('select',{},S.teams.map(t=>h('option',{value:t.id},t.name))),pin=h('input',{placeholder:'Team PIN',inputmode:'numeric',maxlength:4,style:'width:110px'});
+    const go=()=>{LS.set('cnl_cap',JSON.stringify({team:sel.value,pin:pin.value}));send({type:'loginCaptain',team:sel.value,pin:pin.value})};
+    pin.onkeydown=e=>{if(e.key==='Enter')go()};
+    m.append(h('div',{class:'card'},h('h3',{style:'margin-top:0'},'Captain login'),h('div',{class:'row'},sel,pin,h('button',{class:'pri',onclick:go},'Enter')),h('p',{class:'mut'},'Ask the host for your team PIN.')));return}
+  const t=S.teams.find(x=>x.id===myTeam),ti=tinfo(t);
+  m.append(h('div',{class:'card'},h('div',{class:'row',style:'justify-content:space-between'},h('b',{style:'font-size:20px'},t.name),h('button',{onclick:()=>{LS.del('cnl_cap');send({type:'logout'})}},'Leave')),
+    h('div',{class:'stats'},h('span',{},'Purse ',h('b',{},rs(ti.left))),h('span',{},'Spots ',h('b',{},ti.slots)),h('span',{},'Max bid ',h('b',{},rs(ti.maxBid))))));
+  m.append(liveCard());
+  if(S.status==='bidding'){const mine=S.cur.ht===myTeam,mn=minNext();
+    const bt=(label,amt)=>h('button',{class:'pri big',disabled:mine||S.cur.paused||amt>ti.maxBid||amt<mn,onclick:()=>send({type:'bid',amt})},label);
+    const row=h('div',{class:'row'});
+    row.append(bt('Bid '+rs(mn),mn));
+    if(S.cur.ht)S.cfg.incs.slice(1).forEach(i=>row.append(bt('+'+i+' → '+rs(S.cur.hi+i),S.cur.hi+i)));
+    const ci=h('input',{type:'number',step:S.cfg.incs[0],placeholder:'Custom',style:'width:100px',value:customVal,oninput:e=>customVal=e.target.value});
+    row.append(ci,h('button',{onclick:()=>send({type:'bid',amt:Number(ci.value)})},'Bid custom'));
+    m.append(h('div',{class:'card'},mine?h('div',{class:'gold'},'✔ You hold the highest bid'):null,row))}
+  m.append(wheelCard());
+}
+
+/* ---- host ---- */
+function hostLogin(){
+  const id=h('input',{placeholder:'Host ID'}),pw=h('input',{type:'password',placeholder:'Password'});
+  const go=()=>send({type:'loginHost',id:id.value,pw:pw.value});pw.onkeydown=e=>{if(e.key==='Enter')go()};
+  return h('div',{class:'card'},h('h3',{style:'margin-top:0'},'Host login'),h('div',{class:'row'},id,pw,h('button',{class:'pri',onclick:go},'Log in')))}
+function setupCard(){
+  const pi=h('input',{type:'number',value:1000,style:'width:100px'});const bk=LS.get('cnl_backup');
+  return h('div',{class:'card'},h('h3',{style:'margin-top:0'},'Create CNL auction'),h('div',{class:'row'},h('label',{},'Purse per team (Rs) ',pi),h('button',{class:'pri',onclick:()=>send({type:'create',purse:Number(pi.value)||1000})},'Create auction')),
+    bk&&h('div',{style:'margin-top:12px'},h('button',{onclick:()=>{const b=JSON.parse(bk);send({type:'restore',S:b.S,PINS:b.PINS})}},'Restore last backup from this browser'),h('span',{class:'mut'},' (use if the server restarted mid-auction)')))}
+function hostView(m){
+  if(!HOST()){m.append(hostLogin());return}
+  const idle=S.status==='idle',bid=S.status==='bidding';
+  const b=(l,o,x={})=>h('button',Object.assign({onclick:()=>send(o)},x),l);
+  m.append(h('div',{class:'card'},h('div',{class:'row'},
+    b('🎡 Spin wheel',{type:'spin'},{class:'pri big',disabled:!(idle&&S.pool.length)}),
+    b(bid&&S.cur.paused?'▶ Resume':'⏸ Pause',{type:'pause'},{disabled:!bid}),b('+10s',{type:'addTime'},{disabled:!bid}),
+    b('Sell/close now',{type:'endNow'},{disabled:!bid}),b('Skip player',{type:'skip'},{disabled:idle,class:'dng'}),
+    b('↩ Undo last sale',{type:'undo'},{disabled:!(idle&&S.undo)}),
+    b('Return unsold to pool ('+S.unsold.length+')',{type:'respinUnsold'},{disabled:!S.unsold.length}),
+    S.nextAt?b('Cancel auto-next',{type:'cancelNext'}):null),
+    h('div',{class:'mut',id:'nx',style:'margin-top:8px'})));
+  m.append(liveCard());
+  if(bid){const tsel=h('select',{},S.teams.map(t=>h('option',{value:t.id},t.name))),ai=h('input',{type:'number',step:10,placeholder:'Amount',value:minNext(),style:'width:100px'});
+    m.append(h('div',{class:'card'},h('b',{},'Place bid for a captain'),h('div',{class:'row',style:'margin-top:8px'},tsel,ai,h('button',{class:'pri',onclick:()=>send({type:'hostBid',team:tsel.value,amt:Number(ai.value)})},'Bid'))))}
+  // settings
+  const cf={};const fld=(k,l)=>{cf[k]=h('input',{type:'number',value:S.cfg[k],style:'width:70px',disabled:!idle});return h('label',{},l+' ',cf[k])};
+  const auto=h('input',{type:'checkbox',checked:S.cfg.auto?'checked':null});auto.checked=!!S.cfg.auto;
+  m.append(h('div',{class:'card'},h('b',{},'Settings'),h('div',{class:'row',style:'margin:8px 0'},fld('purse','Purse'),fld('squad','Squad'),fld('timer','First timer s'),fld('bump','Bid resets to s'),fld('reserve','Min base'),h('label',{},auto,' Auto next player'),
+    h('button',{disabled:!idle,onclick:()=>{const c={auto:auto.checked};Object.keys(cf).forEach(k=>c[k]=cf[k].value);send({type:'cfg',cfg:c});toast('Saved')}},'Save'))));
+  // manage players
+  const nm=h('input',{placeholder:'Player name',style:'width:150px'}),lv=h('select',{},['Legend 1','Legend 2','Legend 3','Dragon 30'].map(x=>h('option',{},x))),bs=h('input',{type:'number',value:50,step:10,style:'width:70px',title:'Base price (pool) / price paid (team)'});
+  const to=h('select',{},h('option',{value:'pool'},'Auction pool'),S.teams.map(t=>h('option',{value:t.id},'Team: '+t.name)));
+  const del=(o,l)=>h('button',{class:'dng',style:'padding:2px 8px',disabled:!idle,onclick:()=>{if(confirm('Remove '+l+'?'))send(o)}},'✕');
+  m.append(h('div',{class:'card'},h('b',{},'Manage players'),!idle&&h('div',{class:'mut'},' (editing unlocks between players)'),
+    h('div',{class:'row',style:'margin:8px 0'},nm,lv,h('label',{},'Rs ',bs),to,h('button',{class:'pri',disabled:!idle,onclick:()=>{send({type:'addPlayer',name:nm.value,level:lv.value,base:Number(bs.value),price:Number(bs.value),to:to.value});nm.value=''}},'Add player')),
+    h('div',{class:'mut'},'Pool ('+S.pool.length+')'),h('div',{class:'row'},S.pool.map(p=>h('span',{class:'tag'},p.n+' · '+p.l+' · '+p.b+' ',del({type:'removePlayer',from:'pool',id:p.id},p.n)))),
+    S.unsold.length?h('div',{class:'mut',style:'margin-top:8px'},'Unsold'):null,h('div',{class:'row'},S.unsold.map(p=>h('span',{class:'tag'},p.n+' ',del({type:'removePlayer',from:'unsold',id:p.id},p.n)))),
+    h('div',{class:'mut',style:'margin-top:8px'},'Team players'),
+    S.teams.map(t=>h('div',{style:'margin:4px 0'},h('b',{},t.name+': '),h('span',{class:'row',style:'display:inline-flex'},t.players.map((p,i)=>h('span',{class:'tag'},p.n+(p.p?' ('+p.p+')':'')+' ',del({type:'removePlayer',from:t.id,idx:i},p.n))))))));
+  // PINs
+  m.append(h('div',{class:'card'},h('b',{},'Captain PINs (share privately)'),h('table',{},S.teams.map(t=>h('tr',{},h('td',{},t.name),h('td',{},h('b',{class:'gold'},PINS&&PINS[t.id]||'')),h('td',{},h('button',{onclick:()=>send({type:'newPin',team:t.id})},'New PIN')))))));
+  const txt=()=>'CNL Auction results\n\n'+S.teams.map(t=>{const ti=tinfo(t);return t.name+' (purse left '+rs(ti.left)+')\n'+t.players.map(p=>'  - '+p.n+' ['+p.l+'] '+(p.k==='L'?'Leader':rs(p.p)+(p.k==='R'?' (retained)':''))).join('\n')}).join('\n\n');
+  m.append(h('div',{class:'card'},h('div',{class:'row'},h('button',{onclick:()=>{navigator.clipboard.writeText(txt());toast('Results copied')}},'Copy results'),
+    h('button',{onclick:()=>{send({type:'logout'});LS.del('cnl_tok')}},'Host logout'),
+    h('button',{class:'dng',onclick:()=>{if(confirm('Delete this auction and start over?'))send({type:'reset'})}},'Reset everything'),
+    h('label',{},h('input',{type:'checkbox',checked:voice?'checked':null,onchange:e=>voice=e.target.checked}),' Voice announcements'))));
+  m.append(teamsCard(),logCard());
+}
+connect();
+</script>
+</body>
+</html>
