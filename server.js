@@ -29,11 +29,12 @@ const SEED = {
 const rnd = n => crypto.randomInt(n);
 const newPin = () => String(1000 + rnd(9000));
 
+const PUB_DIR = () => [path.join(__dirname, 'public'), __dirname].find(d => fs.existsSync(path.join(d, 'index.html'))) || __dirname;
 function build(purse) {
   return {
     cfg: { purse, squad: 5, reserve: 50, timer: 20, bump: 15, auto: true, incs: [10, 20, 50] },
     teams: SEED.teams.map(t => ({
-      id: t.id, name: t.name,
+      id: t.id, name: t.name, ...(fs.existsSync(path.join(PUB_DIR(), 'logos', t.id + '.jpg')) ? { logo: '/logos/' + t.id + '.jpg' } : {}),
       players: t.players.map(p => ({ n: p[0], l: p[1], k: p[2], p: p[2] === 'R' ? RETENTION_COST : 0 })),
     })),
     pool: SEED.auction.map((p, i) => ({ id: 'a' + i, n: p[0], l: p[1], b: p[2] })),
