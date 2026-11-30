@@ -1,0 +1,254 @@
+// CNL Auction server — server-authoritative state, WebSocket sync.
+const express = require('express');
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+
+const PORT = process.env.PORT || 3000;
+const HOST_ID = process.env.HOST_ID || 'host';
+const HOST_PASS = process.env.HOST_PASS || 'change-me';
+const DATA = path.join(__dirname, 'data.json');
+const RETENTION_COST = 300;
+const SPIN_MS = 6000;      // wheel animation length
+const SOLD_MS = 7000;      // time the SOLD banner stays before auto-next
+
+const SEED = {
+  teams: [
+    { id: 't1', name: '5Adi Arakkans', players: [['Siva Yuvi Anand', 'Legend 2', 'L'], ['JC Aswinth', 'Legend 2', 'R']] },
+    { id: 't2', name: 'Throne Breakers', players: [['Mind Flayer', 'Legend 2', 'L'], ['Chaos', 'Legend 1', 'R']] },
+    { id: 't3', name: 'Why So Serious', players: [['Muthu Pandy', 'Legend 3', 'L']] },
+    { id: 't4', name: 'Clash Mafia', players: [['Night Fury', 'Legend 3', 'L'], ['Black Lion', 'Legend 2', 'R']] },
+    { id: 't5', name: 'Vigorous Wizards', players: [['Determanator', 'Legend 2', 'L'], ['Jegan', 'Legend 2', 'R']] },
+    { id: 't6', name: 'The Elites', players: [['Kathir', 'Legend 1', 'L'], ['Knull', 'Legend 2', 'R']] },
+  ],
+  auction: [['Reno', 'Legend 3', 50], ['Wet Concrete', 'Legend 2', 70], ['Strix', 'Legend 3', 50], ['Dinesh', 'Legend 3', 50], ['Ghost', 'Legend 2', 70], ['KD prabha', 'Dragon 30', 50], ['Vishal', 'Legend 3', 50], ['Jeffrin', 'Legend 3', 50], ['JRRR', 'Legend 3', 50], ['Asuran OP', 'Legend 2', 70], ['Ajay Dharshan', 'Legend 1', 100], ['Romima', 'Legend 3', 50], ['JC Navi', 'Legend 3', 50], ['Kabil Kabilan', 'Legend 2', 70], ['Dani Sasi', 'Legend 2', 70], ['Kaipulla', 'Legend 3', 50], ['Kingfisher', 'Legend 3', 50], ['JC Shan', 'Legend 2', 70], ['JC Rocky', 'Legend 2', 70]],
+};
+
+const rnd = n => crypto.randomInt(n);
+const newPin = () => String(1000 + rnd(9000));
+
+function build(purse) {
+  return {
+    cfg: { purse, squad: 5, reserve: 50, timer: 20, bump: 15, auto: true, incs: [10, 20, 50] },
+    teams: SEED.teams.map(t => ({
+      id: t.id, name: t.name,
+      players: t.players.map(p => ({ n: p[0], l: p[1], k: p[2], p: p[2] === 'R' ? RETENTION_COST : 0 })),
+    })),
+    pool: SEED.auction.map((p, i) => ({ id: 'a' + i, n: p[0], l: p[1], b: p[2] })),
+    unsold: [], cur: null, status: 'idle', last: null, spin: null, nextAt: 0, log: [], seq: 0, undo: null,
+  };
+}
+
+let S = null;            // game state
+let PINS = {};           // teamId -> pin (never sent to captains/spectators)
+let lastSave = 0;
+
+function load() {
+  try {
+    const d = JSON.parse(fs.readFileSync(DATA, 'utf8'));
+    S = d.S; PINS = d.PINS || {};
+  } catch (e) { S = null; }
+}
+function save() {
+  S.seq++;
+  const now = Date.now();
+  if (now - lastSave < 400) return; lastSave = now;
+  fs.writeFile(DATA, JSON.stringify({ S, PINS }), () => {});
+}
+function lg(m) { S.log.unshift({ t: Date.now(), m }); S.log.length = Math.min(S.log.length, 60); }
+
+function tinfo(t) {
+  const spent = t.players.reduce((a, p) => a + p.p, 0);
+  const slots = S.cfg.squad - t.players.length;
+  const left = S.cfg.purse - spent;
+  const maxBid = slots <= 0 ? 0 : Math.max(0, left - S.cfg.reserve * (slots - 1));
+  return { spent, left, slots, maxBid };
+}
+const minNext = () => (S.cur.ht ? S.cur.hi + S.cfg.incs[0] : S.cur.b);
+
+function checkBid(teamId, amt) {
+  if (!S || !S.cur || S.status !== 'bidding') return 'Bidding is not open';
+  if (S.cur.paused) return 'Bidding is paused';
+  const t = S.teams.find(x => x.id === teamId);
+  if (!t) return 'Unknown team';
+  if (S.cur.ht === teamId) return 'You already hold the highest bid';
+  const ti = tinfo(t);
+  if (ti.slots <= 0) return 'Your squad is full';
+  if (!Number.isFinite(amt) || amt < minNext()) return 'Bid must be at least Rs ' + minNext();
+  if (amt % S.cfg.incs[0] !== 0) return 'Bid in multiples of ' + S.cfg.incs[0];
+  if (amt > ti.maxBid) return 'Over your max bid (Rs ' + ti.maxBid + ')';
+  return null;
+}
+
+function applyBid(teamId, amt) {
+  const t = S.teams.find(x => x.id === teamId);
+  S.cur.hi = amt; S.cur.ht = teamId;
+  S.cur.end = Date.now() + S.cfg.bump * 1000;       // every bid resets clock to exactly 15 s
+  S.cur.hist.unshift({ t: teamId, a: amt });
+  lg(t.name + ' bids Rs ' + amt + ' for ' + S.cur.n);
+}
+
+function startSpin() {
+  if (S.status === 'spinning' || S.status === 'bidding') return 'A player is already live';
+  if (!S.pool.length) return 'No players left in the pool';
+  const i = rnd(S.pool.length), p = S.pool[i];
+  S.cur = { id: p.id, n: p.n, l: p.l, b: p.b, hi: 0, ht: null, end: 0, paused: false, left: 0, hist: [] };
+  S.status = 'spinning';
+  S.spin = { wheel: S.pool.map(x => x.n), idx: i, at: Date.now(), dur: SPIN_MS };
+  S.nextAt = 0; S.last = null;
+  lg('Spin → ' + p.n);
+  return null;
+}
+
+function beginBidding() {
+  S.status = 'bidding';
+  S.cur.end = Date.now() + S.cfg.timer * 1000;
+  S.spin = null;
+}
+
+function finalize() {
+  const c = S.cur;
+  if (c.ht) {
+    const t = S.teams.find(x => x.id === c.ht);
+    t.players.push({ n: c.n, l: c.l, k: 'A', p: c.hi });
+    S.pool = S.pool.filter(x => x.id !== c.id);
+    S.last = { kind: 'sold', n: c.n, l: c.l, team: t.name, tid: t.id, amt: c.hi, at: Date.now() };
+    S.undo = { c: JSON.parse(JSON.stringify(c)), tid: t.id };
+    lg('SOLD: ' + c.n + ' → ' + t.name + ' for Rs ' + c.hi);
+  } else {
+    S.pool = S.pool.filter(x => x.id !== c.id);
+    S.unsold.push({ id: c.id, n: c.n, l: c.l, b: c.b });
+    S.last = { kind: 'unsold', n: c.n, l: c.l, at: Date.now() };
+    S.undo = null;
+    lg('UNSOLD: ' + c.n);
+  }
+  S.cur = null; S.status = 'idle';
+  S.nextAt = (S.cfg.auto && S.pool.length) ? Date.now() + SOLD_MS : 0;
+}
+
+function tick() {
+  if (!S) return;
+  const now = Date.now();
+  let ch = false;
+  if (S.status === 'spinning' && now >= S.spin.at + S.spin.dur + 1200) { beginBidding(); ch = true; }
+  else if (S.status === 'bidding' && !S.cur.paused && now >= S.cur.end) { finalize(); ch = true; }
+  else if (S.status === 'idle' && S.nextAt && now >= S.nextAt) { S.nextAt = 0; if (!startSpin()) ch = true; }
+  if (ch) { save(); broadcast(); }
+}
+
+/* ---------- networking ---------- */
+const app = express();
+app.use(express.static(path.join(__dirname, 'public')));
+app.get('/healthz', (q, r) => r.send('ok'));
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws' });
+
+const pub = () => S && Object.assign({}, S, { undo: !!S.undo });
+function send(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function view(ws) {
+  return { type: 'state', now: Date.now(), S: pub(), role: ws.role, team: ws.team || null, pins: ws.role === 'host' ? PINS : null };
+}
+function broadcast() { wss.clients.forEach(ws => send(ws, view(ws))); }
+
+const tokens = new Map();   // host session token -> expiry
+const fails = new Map();    // ip -> {n, until}
+function safeEq(a, b) {
+  const x = crypto.createHash('sha256').update(String(a)).digest();
+  const y = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(x, y);
+}
+function throttled(ip) { const f = fails.get(ip); return f && f.n >= 5 && Date.now() < f.until; }
+function fail(ip) { const f = fails.get(ip) || { n: 0, until: 0 }; f.n++; f.until = Date.now() + 60000; fails.set(ip, f); }
+
+wss.on('connection', (ws, req) => {
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  ws.role = 'spectator'; ws.team = null;
+  send(ws, view(ws));
+  ws.on('message', raw => {
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    const err = e => send(ws, { type: 'err', msg: e });
+    const done = () => { save(); broadcast(); };
+
+    if (m.type === 'loginHost') {
+      if (throttled(ip)) return err('Too many attempts. Wait a minute.');
+      if (safeEq(m.id, HOST_ID) && safeEq(m.pw, HOST_PASS)) {
+        const tok = crypto.randomBytes(24).toString('hex'); tokens.set(tok, Date.now() + 12 * 3600e3);
+        ws.role = 'host'; send(ws, { type: 'token', tok }); send(ws, view(ws));
+      } else { fail(ip); err('Wrong host ID or password'); }
+      return;
+    }
+    if (m.type === 'resumeHost') {
+      const exp = tokens.get(m.tok);
+      if (exp && exp > Date.now()) { ws.role = 'host'; send(ws, view(ws)); } else send(ws, { type: 'token', tok: null });
+      return;
+    }
+    if (m.type === 'loginCaptain') {
+      if (throttled(ip)) return err('Too many attempts. Wait a minute.');
+      if (S && PINS[m.team] && safeEq(PINS[m.team], m.pin)) { ws.role = ws.role === 'host' ? 'host' : 'captain'; ws.team = m.team; send(ws, view(ws)); }
+      else { fail(ip); err('Wrong team PIN'); }
+      return;
+    }
+    if (m.type === 'logout') { ws.role = 'spectator'; ws.team = null; send(ws, view(ws)); return; }
+
+    if (m.type === 'bid') {
+      if (!S || !ws.team) return err('Log in as a captain first');
+      const e = checkBid(ws.team, Number(m.amt)); if (e) return err(e);
+      applyBid(ws.team, Number(m.amt)); return done();
+    }
+
+    // ---- host only below ----
+    if (ws.role !== 'host') return err('Host only');
+    if (m.type === 'create') {
+      S = build(Number(m.purse) || 1000); PINS = {}; S.teams.forEach(t => PINS[t.id] = newPin()); lg('Auction created'); return done();
+    }
+    if (m.type === 'restore' && m.S && m.PINS) { S = m.S; PINS = m.PINS; lg('Restored from backup'); return done(); }
+    if (!S) return err('Create the auction first');
+    switch (m.type) {
+      case 'spin': { const e = startSpin(); if (e) return err(e); break; }
+      case 'hostBid': {
+        const e = checkBid(m.team, Number(m.amt)); if (e) return err(e); applyBid(m.team, Number(m.amt)); break; }
+      case 'pause':
+        if (S.status === 'bidding' && !S.cur.paused) { S.cur.paused = true; S.cur.left = Math.max(0, S.cur.end - Date.now()); }
+        else if (S.status === 'bidding') { S.cur.paused = false; S.cur.end = Date.now() + S.cur.left; }
+        break;
+      case 'addTime': if (S.status === 'bidding' && !S.cur.paused) S.cur.end += 10000; break;
+      case 'endNow': if (S.status === 'bidding') { S.cur.end = Date.now(); } break;
+      case 'skip':
+        if (S.cur && S.status !== 'idle') { S.pool = S.pool.filter(x => x.id !== S.cur.id); S.unsold.push({ id: S.cur.id, n: S.cur.n, l: S.cur.l, b: S.cur.b }); lg('Skipped ' + S.cur.n); S.cur = null; S.spin = null; S.status = 'idle'; S.nextAt = 0; }
+        break;
+      case 'undo':
+        if (S.undo && S.status === 'idle') {
+          const t = S.teams.find(x => x.id === S.undo.tid); t.players.pop();
+          const c = S.undo.c; S.pool.unshift({ id: c.id, n: c.n, l: c.l, b: c.b }); lg('UNDO sale of ' + c.n);
+          S.undo = null; S.last = null; S.nextAt = 0;
+        } break;
+      case 'respinUnsold': S.pool.push(...S.unsold); S.unsold = []; lg('Unsold players returned to pool'); break;
+      case 'cfg': if (S.status === 'idle') { const c = m.cfg || {}; ['purse', 'squad', 'timer', 'bump', 'reserve'].forEach(k => { const v = Number(c[k]); if (v > 0) S.cfg[k] = v; }); if (typeof c.auto === 'boolean') { S.cfg.auto = c.auto; if (!c.auto) S.nextAt = 0; } } break;
+      case 'addPlayer': {
+        if (S.status !== 'idle') return err('Add/remove players between auctions (while idle)');
+        const n = String(m.name || '').trim().slice(0, 40), l = String(m.level || 'Legend 3').slice(0, 20), b = Number(m.base) || 50;
+        if (!n) return err('Enter a player name');
+        if (m.to === 'pool') { S.pool.push({ id: 'x' + Date.now() + rnd(1000), n, l, b }); lg('Added to pool: ' + n); }
+        else { const t = S.teams.find(x => x.id === m.to); if (!t) return err('Unknown team');
+          if (t.players.length >= S.cfg.squad) return err(t.name + ' squad is full');
+          t.players.push({ n, l, k: 'A', p: Number(m.price) || 0 }); lg('Added ' + n + ' to ' + t.name); }
+        break; }
+      case 'removePlayer': {
+        if (S.status !== 'idle') return err('Add/remove players between auctions (while idle)');
+        if (m.from === 'pool' || m.from === 'unsold') { const a = S[m.from], i = a.findIndex(x => x.id === m.id); if (i < 0) return; lg('Removed ' + a[i].n + ' from ' + m.from); a.splice(i, 1); }
+        else { const t = S.teams.find(x => x.id === m.from); const p = t && t.players[m.idx]; if (!p) return; t.players.splice(m.idx, 1); S.undo = null; lg('Removed ' + p.n + ' from ' + t.name + (p.p ? ' (Rs ' + p.p + ' refunded)' : '')); }
+        break; }
+      case 'cancelNext': S.nextAt = 0; break;
+      case 'newPin': if (PINS[m.team]) PINS[m.team] = newPin(); break;
+      case 'reset': S = null; PINS = {}; break;
+      default: return;
+    }
+    if (S) done(); else { try { fs.unlink(DATA, () => {}); } catch (e) {} broadcast(); }
+  });
+});
+
+load();
+setInterval(tick, 250);
+server.listen(PORT, () => console.log('CNL auction on :' + PORT + ' host id=' + HOST_ID + (HOST_PASS === 'change-me' ? ' (DEFAULT PASSWORD - set HOST_PASS!)' : '')));
