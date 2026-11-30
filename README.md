@@ -1,4 +1,4 @@
-# CNL Auction (Clash Nexus League)
+# Clashbrotherwood Auction
 
 Live player auction: spin wheel, 15-second bid reset, auto next player, host login, captain PINs.
 

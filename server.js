@@ -1,4 +1,4 @@
-// CNL Auction server — server-authoritative state, WebSocket sync.
+// Clashbrotherwood Auction server — server-authoritative state, WebSocket sync.
 const express = require('express');
 const http = require('http');
 const crypto = require('crypto');
@@ -38,7 +38,7 @@ function build(purse) {
     })),
     pool: SEED.auction.map((p, i) => ({ id: 'a' + i, n: p[0], l: p[1], b: p[2] })),
     tiers: [{ max: 100, label: 'GOOD BUY', gif: '' }, { max: 200, label: 'GREAT BUY!', gif: '' }, { max: 300, label: 'EPIC BUY!!', gif: '' }, { max: 1e9, label: 'LEGENDARY!!!', gif: '' }],
-    title: 'CNL Auction', auctioneer: '',
+    title: 'Clashbrotherwood Auction', auctioneer: '',
     unsold: [], cur: null, status: 'idle', last: null, spin: null, nextAt: 0, log: [], seq: 0, undo: null,
   };
 }
@@ -259,7 +259,7 @@ wss.on('connection', (ws, req) => {
         const out = []; for (let i = 0; i < 4; i++) { const t = T[i]; const gif = String(t.gif || '').trim(); if (gif && !/^https:\/\/[^\s'"()]+$/.test(gif)) return err('GIF must be a full https:// link');
           out.push({ max: i === 3 ? 1e9 : Math.max(0, Number(t.max) || 0), label: String(t.label || '').slice(0, 24) || 'SOLD', gif }); }
         for (let i = 1; i < 3; i++) if (out[i].max <= out[i - 1].max) return err('Price limits must increase'); S.tiers = out; lg('Celebrations updated'); break; }
-      case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || 'CNL Auction'; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
+      case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || 'Clashbrotherwood Auction'; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
       case 'cancelNext': S.nextAt = 0; break;
       case 'newPin': if (PINS[m.team]) PINS[m.team] = newPin(); break;
       case 'reset': S = null; PINS = {}; break;

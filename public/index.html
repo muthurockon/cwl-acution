@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CNL Auction – Clash Nexus League</title>
+<title>Clashbrotherwood Auction – Clash Nexus League</title>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#10202e;--card:#2b3a4a;--card2:#3a4d62;--line:#0c1620;--tx:#fff8e7;--mut:#b9c7d6;--gold:#ffd23f;--red:#e5484d;--grn:#7ed321;--pur:#5b8def;--wood:#7a4b22}
@@ -83,7 +83,7 @@ header #conn{color:#ffe9b0}
 </head>
 <body>
 <header>
-  <h1>⚔️ <span id="ttl">CNL Auction</span> <small id="sub">Clash Nexus League</small></h1>
+  <h1>⚔️ <span id="ttl">Clashbrotherwood Auction</span> <small id="sub">Clash Nexus League</small></h1>
   <div class="row"><span id="conn" class="mut"><i class="dot"></i>connecting…</span>
   <div class="tabs"><button data-t="watch" class="on">Watch</button><button data-t="cap">Leader Login</button><button data-t="host">Host Login</button></div></div>
 </header>
@@ -147,18 +147,19 @@ function celebrate(L){
   const lt=L.tid&&S.teams.find(x=>x.id===L.tid);
   fb.innerHTML=sold?'<span class="gold">SOLD!</span>':'UNSOLD';
   if(sold)fb.innerHTML+='<div class="tl">'+tier.label.replace(/[<>&]/g,'')+'</div>';
-  if(sold){const d=document.createElement('div');d.className='to';d.textContent='to '+L.team;fb.append(d)}
+  const ld=(lt&&lt.players.find(p=>p.k==='L'))||null;
+  if(sold){const d=document.createElement('div');d.className='to';d.textContent='to '+L.team+(ld?' by '+ld.n:'');fb.append(d)}
   if(sold&&tier.gif&&/^https:\/\//.test(tier.gif)){const g=document.createElement('img');g.src=tier.gif;g.className='tgif';fb.append(g)}
   else if(lt&&lt.logo){const g=document.createElement('img');g.src=lt.logo;g.className='tlogo';fb.append(g)}
-  $('#fs').textContent=sold?L.n+' · 🪙 '+rs(L.amt)+' · '+((S&&S.title)||'CNL Auction')+(S&&S.auctioneer?' · Auctioneer: '+S.auctioneer:''):L.n+' got no bids · moving on…';
+  $('#fs').textContent=sold?L.n+' · 🪙 '+rs(L.amt)+' · '+((S&&S.title)||'Clashbrotherwood Auction')+(S&&S.auctioneer?' · Auctioneer: '+S.auctioneer:''):L.n+' got no bids · moving on…';
   f.style.display='flex';f.querySelectorAll('.conf,.walker').forEach(x=>x.remove());
   if(sold)f.append(walker(ti));
   if(sold){const fx=TIER_FX[ti];for(let i=0;i<fx.n;i++){const e=document.createElement('span');e.className='conf';e.textContent=fx.e[i%fx.e.length];e.style.left=Math.random()*100+'%';e.style.animationDelay=Math.random()*1.8+'s';e.style.fontSize=(22+Math.random()*26)+'px';f.append(e)}}
   clearTimeout(celebrate.t);celebrate.t=setTimeout(()=>f.style.display='none',sold?10000:3500);
-  say(sold?'Sold to '+L.team+'! '+L.n+' for '+L.amt+' rupees. '+TIER_SAY[ti]+' Auction done.':L.n+' unsold.');
+  say(sold?'Sold to '+L.team+(ld?' by '+ld.n:'')+'! '+L.n+' for '+L.amt+' rupees. '+TIER_SAY[ti]+' Auction done.':L.n+' unsold.');
 }
 function onState(){
-  {const t=(S&&S.title)||'CNL Auction';$('#ttl').textContent=t;document.title=t;$('#sub').textContent=S&&S.auctioneer?'Auctioneer: '+S.auctioneer:'Clash Nexus League'}
+  {const t=(S&&S.title)||'Clashbrotherwood Auction';$('#ttl').textContent=t;document.title=t;$('#sub').textContent=S&&S.auctioneer?'Auctioneer: '+S.auctioneer:'Clash Nexus League'}
   document.body.style.backgroundImage=S&&S.bg?'linear-gradient(rgba(8,14,22,.55),rgba(8,14,22,.7)),url('+S.bg+')':'';
   if(!S)return;
   if(S.last&&S.last.at!==lastFlashKey){lastFlashKey=S.last.at;if(Date.now()-S.last.at-skew<15000)celebrate(S.last)}
@@ -283,12 +284,12 @@ function hostView(m){
   const auto=h('input',{type:'checkbox',checked:S.cfg.auto?'checked':null});auto.checked=!!S.cfg.auto;
   m.append(h('div',{class:'card'},h('b',{},'Settings'),h('div',{class:'row',style:'margin:8px 0'},fld('purse','Purse'),fld('squad','Squad'),fld('timer','First timer s'),fld('bump','Bid resets to s'),fld('reserve','Min base'),h('label',{},auto,' Auto next player'),
     h('button',{disabled:!idle,onclick:()=>{const c={auto:auto.checked};Object.keys(cf).forEach(k=>c[k]=cf[k].value);send({type:'cfg',cfg:c});toast('Saved')}},'Save'))));
-  const ti1=h('input',{value:S.title||'CNL Auction',style:'width:240px'}),au=h('input',{value:S.auctioneer||'',placeholder:'Auctioneer name',style:'width:180px'});
+  const ti1=h('input',{value:S.title||'Clashbrotherwood Auction',style:'width:240px'}),au=h('input',{value:S.auctioneer||'',placeholder:'Auctioneer name',style:'width:180px'});
   m.append(h('div',{class:'card'},h('b',{},'Auction details'),h('div',{class:'row',style:'margin-top:8px'},h('label',{},'Auction name ',ti1),h('label',{},'Auctioneer ',au),h('button',{class:'pri',onclick:()=>{send({type:'setMeta',title:ti1.value,auctioneer:au.value});toast('Saved')}},'Save'))));
   const T=tiersOf().map(t=>Object.assign({},t));
   m.append(h('div',{class:'card'},h('b',{},'Sold celebrations by price'),h('div',{class:'mut'},'Pick a text and (optional) GIF link per price level. Leave GIF empty to use the built-in animation + team logo.'),
     T.map((t,i)=>{const last=i===T.length-1,mx=h('input',{type:'number',value:last?'':t.max,placeholder:'and above',disabled:last,style:'width:90px'}),lb=h('input',{value:t.label,style:'width:150px'}),gf=h('input',{value:t.gif||'',placeholder:'https://… .gif link',style:'width:260px'});t._i={mx,lb,gf};
-      return h('div',{class:'row',style:'margin-top:6px'},h('span',{class:'tag'},last?'Above':'Up to Rs'),mx,lb,gf,h('button',{onclick:()=>celebrate({kind:'sold',n:'Test Player',team:'Demo Team',amt:last?(T[i-1].max+10):t.max,at:0,tid:null,_tier:i})},'Preview'))}),
+      return h('div',{class:'row',style:'margin-top:6px'},h('span',{class:'tag'},last?'Above':'Up to Rs'),mx,lb,gf,h('button',{onclick:()=>celebrate({kind:'sold',n:'Test Player',team:S.teams[0].name,amt:last?(T[i-1].max+10):t.max,at:0,tid:S.teams[0].id})},'Preview'))}),
     h('button',{class:'pri',style:'margin-top:8px',onclick:()=>send({type:'setTiers',tiers:T.map((t,i)=>({max:i===T.length-1?1e9:Number(t._i.mx.value)||t.max,label:t._i.lb.value,gif:t._i.gf.value.trim()}))})},'Save celebrations')));
   const bgi=h('input',{placeholder:'https://… image link',value:S.bg||'',style:'width:280px'});
   m.append(h('div',{class:'card'},h('b',{},'Background image'),h('div',{class:'row',style:'margin-top:8px'},bgi,h('button',{onclick:()=>send({type:'setBg',url:bgi.value})},'Set'),h('button',{onclick:()=>send({type:'setBg',url:''})},'Clear')),h('div',{class:'mut'},'Paste a link to any image (your own art / a photo). Leave empty for the default theme.')));
@@ -311,7 +312,7 @@ function hostView(m){
     S.teams.map(t=>h('div',{style:'margin:4px 0'},h('b',{},t.name+': '),h('span',{class:'row',style:'display:inline-flex'},t.players.map((p,i)=>h('span',{class:'tag'},p.n+(p.p?' ('+p.p+')':'')+' ',del({type:'removePlayer',from:t.id,idx:i},p.n))))))));
   // PINs
   m.append(h('div',{class:'card'},h('b',{},'Leader PINs (share privately)'),h('table',{},S.teams.map(t=>h('tr',{},h('td',{},t.name),h('td',{},h('b',{class:'gold'},PINS&&PINS[t.id]||'')),h('td',{},h('button',{onclick:()=>send({type:'newPin',team:t.id})},'New PIN')))))));
-  const txt=()=>'CNL Auction results\n\n'+S.teams.map(t=>{const ti=tinfo(t);return t.name+' (purse left '+rs(ti.left)+')\n'+t.players.map(p=>'  - '+p.n+' ['+p.l+'] '+(p.k==='L'?'Leader':rs(p.p)+(p.k==='R'?' (retained)':''))).join('\n')}).join('\n\n');
+  const txt=()=>'Clashbrotherwood Auction results\n\n'+S.teams.map(t=>{const ti=tinfo(t);return t.name+' (purse left '+rs(ti.left)+')\n'+t.players.map(p=>'  - '+p.n+' ['+p.l+'] '+(p.k==='L'?'Leader':rs(p.p)+(p.k==='R'?' (retained)':''))).join('\n')}).join('\n\n');
   m.append(h('div',{class:'card'},h('div',{class:'row'},h('button',{onclick:()=>{navigator.clipboard.writeText(txt());toast('Results copied')}},'Copy results'),
     h('button',{onclick:()=>{send({type:'logout'});LS.del('cnl_tok')}},'Host logout'),
     h('button',{class:'dng',onclick:()=>{if(confirm('Delete this auction and start over?'))send({type:'reset'})}},'Reset everything'),
