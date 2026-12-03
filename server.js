@@ -51,7 +51,7 @@ function build(purse) {
     pool: planPool(),
     spinNo: 0,
     tiers: [{ max: 100, label: 'GOOD BUY', gif: '' }, { max: 200, label: 'GREAT BUY!', gif: '' }, { max: 300, label: 'EPIC BUY!!', gif: '' }, { max: 1e9, label: 'LEGENDARY!!!', gif: '' }],
-    title: 'CNL', auctioneer: '',
+    title: 'CNL Auction', auctioneer: '',
     unsold: [], cur: null, status: 'idle', last: null, spin: null, nextAt: 0, log: [], seq: 0, undo: null,
   };
 }
@@ -320,7 +320,7 @@ wss.on('connection', (ws, req) => {
         const out = []; for (let i = 0; i < 4; i++) { const t = T[i]; const gif = String(t.gif || '').trim(); if (gif && !/^https:\/\/[^\s'"()]+$/.test(gif)) return err('GIF must be a full https:// link');
           out.push({ max: i === 3 ? 1e9 : Math.max(0, Number(t.max) || 0), label: String(t.label || '').slice(0, 24) || 'SOLD', gif }); }
         for (let i = 1; i < 3; i++) if (out[i].max <= out[i - 1].max) return err('Price limits must increase'); S.tiers = out; lg('Celebrations updated'); break; }
-      case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || 'CNL'; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
+      case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || 'CNL Auction'; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
       case 'setMainLogo': { if (m.logo === null) delete S.mainLogo; else if (typeof m.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(m.logo) && m.logo.length < 110000) S.mainLogo = m.logo; else return err('Logo too large or not PNG/JPG'); break; }
       case 'editPool': { if (S.status !== 'idle') return err('Edit players between auctions (while idle)'); const p = S.pool.find(x => x.id === m.id) || S.unsold.find(x => x.id === m.id); if (!p) return;
         const n = String(m.name || '').trim().slice(0, 40); if (!n) return err('Enter a player name'); p.n = n; p.l = String(m.level || p.l).slice(0, 20); p.b = Math.max(10, Number(m.base) || p.b); lg('Edited pool player: ' + n); break; }

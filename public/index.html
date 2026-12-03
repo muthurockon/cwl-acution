@@ -97,15 +97,18 @@ header #conn{color:#ffe9b0}
 #float{position:fixed;inset:0;pointer-events:none;z-index:18;overflow:hidden}
 .fe{position:absolute;bottom:-40px;font-size:40px;animation:rise 4s ease-out forwards}
 @keyframes rise{to{transform:translateY(-95vh) rotate(25deg);opacity:0}}
+@media(max-width:800px){.tabs{flex-wrap:wrap}.tabs button{padding:6px 10px;font-size:13px}header h1{font-size:20px}.timer{font-size:56px}.pname{font-size:28px}}
+#conn{cursor:pointer;text-decoration:underline dotted}#whobox{position:fixed;top:64px;right:12px;z-index:30;max-width:92vw;width:380px;max-height:70vh;overflow:auto;display:none}#whobox .card{margin:0}
 </style>
 </head>
 <body>
 <header>
-  <h1>⚔️ <span id="ttl">CNL</span> <small id="sub">Clash Nexus League</small></h1>
-  <div class="row"><span id="conn" class="mut"><i class="dot"></i>connecting…</span>
+  <h1>⚔️ <span id="ttl">CNL Auction</span> <small id="sub">Clash Nexus League</small></h1>
+  <div class="row"><span id="conn" class="mut" title="Click to see who is watching"><i class="dot"></i>connecting…</span>
   <div class="tabs"><button data-t="watch" class="on">Watch</button><button data-t="cap">Leader Login</button><button data-t="host">Host Login</button><button data-t="final">Final Teams</button><button data-t="log">Full Log</button></div></div>
 </header>
 <main id="main"></main>
+<div id="whobox"></div>
 <div id="float"></div>
 <div id="namebox" style="display:none;position:fixed;inset:0;z-index:40;background:rgba(8,14,22,.85);align-items:center;justify-content:center"><div class="card" style="max-width:360px;text-align:center"><h3 style="margin-top:0">👋 Welcome!</h3><div class="mut" style="margin-bottom:10px">Enter your name so the host can see who is watching.</div><input id="nmin" maxlength="20" placeholder="Your name" style="width:100%;margin-bottom:10px"><div class="row" style="justify-content:center"><button class="pri" id="nmgo">Join</button><button id="nmskip">Skip</button></div></div></div>
 <div id="chatdock"><div id="chatpanel"><div class="hd"><span>💬 Live chat</span><span><button id="ctog" style="display:none;padding:2px 8px;font-size:12px"></button> <button id="cclose" style="padding:2px 8px">✕</button></span></div>
@@ -120,7 +123,7 @@ const rs=n=>'Rs '+n;
 const LEVELS=['Legend 1','Legend 2','Legend 3','Electro 33','Dragon 30'];
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
 
-let PLAN=[],LOGROWS=[],lastLogSeq=-1,logFilter='all',PRES=null,ws,S=null,role='spectator',myTeam=null,PINS=null,skew=0,tab='watch',rot=0,voice=true;
+let capSel='',PLAN=[],LOGROWS=[],lastLogSeq=-1,logFilter='all',PRES=null,ws,S=null,role='spectator',myTeam=null,PINS=null,skew=0,tab='watch',rot=0,voice=true;
 let customVal='',lastFlashKey=null,lastSpinAt=null;
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 
@@ -143,6 +146,7 @@ function connect(){
     else if(m.type==='token'){if(m.tok)LS.set('cnl_tok',m.tok);else LS.del('cnl_tok')}};
 }
 function sendName(){send({type:'setName',cid:CID,name:LS.get('cnl_name')||''})}
+document.addEventListener('change',e=>{const t=e.target;if(t&&(t.tagName==='SELECT'||t.type==='checkbox'||t.type==='file'))t.blur()});
 /* ---- live chat (persistent dock, survives page re-renders) ---- */
 let chatRows=[],chatOn=true,chatOpen=false,chatUnread=0,chatNext=0,chatRole='';
 const EMO=/^[\p{Extended_Pictographic}\s\u200d\ufe0f]+$/u;
@@ -170,7 +174,10 @@ function sendChat(text){text=(text||'').trim();if(!text)return;const nm=$('#cnam
   $('#ctog').onclick=()=>send({type:'chatToggle'});setInterval(chatUI,500);chatUI();
 })();
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
-function setConn(ok){$('#conn').innerHTML='<i class="dot '+(ok?'ok':'')+'"></i>'+(ok?(role==='host'?'host':role==='captain'?'leader':'live'):'reconnecting…')}
+let whoOpen=false;
+function whoUpdate(){const b=$('#whobox');b.style.display=whoOpen?'block':'none';if(whoOpen){b.innerHTML='';const c=peopleCard();b.append(c||h('div',{class:'card'},'No viewer list yet'))}}
+document.addEventListener('click',e=>{if(e.target.closest('#conn')){whoOpen=!whoOpen;whoUpdate()}else if(whoOpen&&!e.target.closest('#whobox')){whoOpen=false;whoUpdate()}});
+function setConn(ok){$('#conn').innerHTML='<i class="dot '+(ok?'ok':'')+'"></i>'+(ok?(role==='host'?'host':role==='captain'?'leader':'live')+(PRES?' · 👀 '+PRES.viewers+' watching':''):'reconnecting…');if(whoOpen)whoUpdate()}
 const now=()=>Date.now()-skew;
 const remaining=()=>{if(!S||!S.cur)return 0;return S.cur.paused?S.cur.left:Math.max(0,S.cur.end-now())};
 
@@ -209,7 +216,7 @@ function celebrate(L){
   if(sold){const d=document.createElement('div');d.className='to';d.textContent='to '+L.team+(ld?' by '+ld.n:'');fb.append(d)}
   if(sold&&tier.gif&&/^https:\/\//.test(tier.gif)){const g=document.createElement('img');g.src=tier.gif;g.className='tgif';fb.append(g)}
   else if(lt&&lt.logo){const g=document.createElement('img');g.src=lt.logo;g.className='tlogo';fb.append(g)}
-  $('#fs').textContent=sold?L.n+' · 🪙 '+rs(L.amt)+' · '+((S&&S.title)||'CNL')+(S&&S.auctioneer?' · Auctioneer: '+S.auctioneer:''):L.n+' got no bids · moving on…';
+  $('#fs').textContent=sold?L.n+' · 🪙 '+rs(L.amt)+' · '+((S&&S.title)||'CNL Auction')+(S&&S.auctioneer?' · Auctioneer: '+S.auctioneer:''):L.n+' got no bids · moving on…';
   f.style.display='flex';f.querySelectorAll('.conf,.walker').forEach(x=>x.remove());
   if(sold)f.append(walker(ti));
   if(sold){const fx=TIER_FX[ti];for(let i=0;i<fx.n;i++){const e=document.createElement('span');e.className='conf';e.textContent=fx.e[i%fx.e.length];e.style.left=Math.random()*100+'%';e.style.animationDelay=Math.random()*1.8+'s';e.style.fontSize=(22+Math.random()*26)+'px';f.append(e)}}
@@ -217,7 +224,7 @@ function celebrate(L){
   say(sold?'Sold to '+L.team+(ld?' by '+ld.n:'')+'! '+L.n+' for '+L.amt+' rupees. '+TIER_SAY[ti]+' Auction done.':L.n+' unsold.');
 }
 function onState(){
-  {const t=(S&&S.title)||'CNL';$('#ttl').textContent=t;document.title=t;$('#sub').textContent=S&&S.auctioneer?'Auctioneer: '+S.auctioneer:'Clash Nexus League'}
+  {const t=(S&&S.title)||'CNL Auction';$('#ttl').textContent=t;document.title=t;$('#sub').textContent=S&&S.auctioneer?'Auctioneer: '+S.auctioneer:'Clash Nexus League'}
   document.body.style.backgroundImage=S&&S.bg?'linear-gradient(rgba(8,14,22,.55),rgba(8,14,22,.7)),url('+S.bg+')':'';
   if(!S)return;
   if(S.last&&S.last.at!==lastFlashKey){lastFlashKey=S.last.at;if(Date.now()-S.last.at-skew<15000)celebrate(S.last)}
@@ -235,6 +242,7 @@ function drawWheel(names,r){
     x.save();x.rotate(r+(i+.5)*a-Math.PI/2);x.fillStyle='#10091f';x.font='bold '+Math.max(11,Math.min(20,300/n+4))+'px system-ui';x.textAlign='right';x.fillText(names[i]||'',R-52,5);x.font=Math.max(18,Math.min(34,Math.round(2*Math.PI*(R-27)/n*.7)))+'px system-ui,"Apple Color Emoji","Noto Color Emoji"';x.textAlign='center';x.save();x.translate(R-27,0);x.rotate(Math.PI/2);x.fillText(ICONS[i%ICONS.length],0,8);x.restore();x.restore()}
   x.beginPath();x.arc(0,0,26,0,7);x.fillStyle='#0d0a18';x.fill();x.strokeStyle='#f5c542';x.lineWidth=3;x.stroke();x.restore()}
 function startSpinAnim(){
+  if(window.matchMedia('(max-width:800px)').matches)window.scrollTo({top:0,behavior:'smooth'});
   const sp=S.spin,n=sp.wheel.length,a=2*Math.PI/n,final=2*Math.PI*7-(sp.idx+.5)*a;
   cancelAnimationFrame(anim);
   const step=()=>{const t=Math.min(1,(now()-sp.at)/sp.dur),e=1-Math.pow(1-t,4);rot=final*e;drawWheel(sp.wheel,rot);if(t<1)anim=requestAnimationFrame(step);else render()};step()}
@@ -258,7 +266,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.datase
 function render(){
   setConn(ws&&ws.readyState===1);
   const m=$('#main');
-  if(document.activeElement&&['INPUT','SELECT'].includes(document.activeElement.tagName)&&m.contains(document.activeElement)&&tab!=='watch')return; // don't clobber typing
+  {const a=document.activeElement;if(a&&m.contains(a)&&tab!=='watch'&&((a.tagName==='INPUT'&&['text','number','password','search',''].includes(a.type))))return;} // don't clobber typing
   m.innerHTML='';
   if(!S){
     if(tab==='host'&&HOST()){m.append(setupCard());return}
@@ -292,11 +300,16 @@ function teamsCard(){const c=h('div',{class:'card'});
       h('table',{},t.players.map(p=>h('tr',{},h('td',{},p.n),h('td',{},h('span',{class:'tag '+p.k},p.k==='L'?'Leader':p.k==='R'?'Retained':p.l)),h('td',{style:'text-align:right'},p.k==='L'?'free':rs(p.p)))))))});return c}
 function logCard(){return h('div',{class:'card'},h('b',{},'Activity'),h('div',{class:'log'},S.log.map(l=>h('div',{},new Date(l.t+skew).toLocaleTimeString(),' · ',l.m))))}
 
+const wheelFirst=()=>S&&S.status==='spinning'&&window.matchMedia('(max-width:800px)').matches;
+function peopleCard(){
+  const P=PRES;if(!P||!P.people||!S)return null;
+  const hosts=P.people.filter(p=>p.r==='host'),leaders=P.people.filter(p=>p.r==='captain'),viewers=P.people.filter(p=>p.r==='spectator'),MAX=60;
+  const grp=(t,arr,cls)=>arr.length?h('div',{style:'margin-top:8px'},h('div',{class:'mut',style:'font-size:13px;margin-bottom:4px'},t+' ('+arr.length+')'),h('div',{class:'row'},arr.slice(0,MAX).map(p=>{const tm=p.t&&S.teams.find(x=>x.id===p.t);return h('span',{class:'pchip'},tm?logo(tm,18):null,p.n+(tm?' · '+tm.name:''))}),arr.length>MAX?h('span',{class:'mut'},'+'+(arr.length-MAX)+' more'):null)):null;
+  return h('div',{class:'card'},h('b',{style:'font-size:18px'},'👥 Who is watching ('+P.people.length+')'),grp('🎙 Auctioneer',hosts),grp('👑 Leaders',leaders),grp('👀 Viewers',viewers))}
 function presenceBar(){
   const P=PRES||{viewers:0,leaders:[]},sold=S.teams.reduce((a,t)=>a+t.players.filter(p=>p.k==='A').length,0);
   const chip=(l,v)=>h('span',{class:'pchip'},l+' ',h('b',{},v));
   return h('div',{class:'card pbar'},h('div',{class:'row'},chip('👀 Viewing',P.viewers),chip('🎯 Players left',S.pool.length),chip('✅ Sold',sold),chip('❌ Unsold',S.unsold.length),chip('👑 Leaders online',P.leaders.length+'/'+S.teams.length)),
-    P.people?h('div',{style:'margin-top:8px'},h('div',{class:'mut',style:'font-size:13px;margin-bottom:4px'},'👥 Who is here ('+P.people.length+')'),h('div',{class:'row'},P.people.map(p=>{const tm=p.t&&S.teams.find(x=>x.id===p.t);return h('span',{class:'pchip'},(p.r==='host'?'🎙 ':p.r==='captain'?'👑 ':'👀 ')+p.n+(tm?' ('+tm.name+')':''))}))):null,
     h('div',{class:'row',style:'margin-top:8px'},S.teams.map(t=>{const on=P.leaders.includes(t.id);return h('span',{class:'lchip'+(on?' on':'')},logo(t,22),t.name,h('i',{class:'dot'+(on?' ok':'')}))})))}
 
 /* ---- full log ---- */
@@ -336,7 +349,7 @@ async function drawPoster(cv,showPrice){
   x.textAlign='center';
   const ml=S.mainLogo&&await loadImg(S.mainLogo);
   if(ml){const sc=Math.min(760/ml.width,250/ml.height);x.drawImage(ml,W/2-ml.width*sc/2,30,ml.width*sc,ml.height*sc)}
-  else{x.font='130px '+F;x.lineWidth=12;x.strokeStyle='#3c2410';x.strokeText(S.title||'CNL',W/2,170);x.fillStyle='#ffd23f';x.fillText(S.title||'CNL',W/2,170);x.font='38px '+F;x.fillStyle='#fff';x.fillText('⚔️  CLASH NEXUS LEAGUE  ⚔️',W/2,235)}
+  else{x.font='130px '+F;x.lineWidth=12;x.strokeStyle='#3c2410';x.strokeText(S.title||'CNL Auction',W/2,170);x.fillStyle='#ffd23f';x.fillText(S.title||'CNL Auction',W/2,170);x.font='38px '+F;x.fillStyle='#fff';x.fillText('⚔️  CLASH NEXUS LEAGUE  ⚔️',W/2,235)}
   if(S.auctioneer){x.font='800 26px Nunito,sans-serif';x.fillStyle='#b9c7d6';x.fillText('Auctioneer: '+S.auctioneer,W/2,300)}
   for(let i=0;i<n;i++){const t=teams[i],X=40+i*(colW+gap),col=TCOL[t.id]||XCOL[i%XCOL.length],cx=X+colW/2;
     const lg=t.logo&&await loadImg(t.logo),cx0=cx-cs/2;
@@ -350,7 +363,7 @@ async function drawPoster(cv,showPrice){
       x.textAlign='left';if(p){x.fillStyle='#fff';fitText(x,p.n,colW-(showPrice?150:96),30,'Nunito,sans-serif');x.fillText(p.n+(p.k==='L'?' ★':''),X+68,y+44);
         if(showPrice&&p.k!=='L'){x.textAlign='right';x.fillStyle='#ffd23f';x.font='800 22px Nunito,sans-serif';x.fillText(p.p,X+colW-14,y+43)}}
       else{x.fillStyle='#51667c';x.font='800 28px Nunito,sans-serif';x.fillText('—',X+68,y+44)}x.textAlign='center'}}
-  x.font='800 24px Nunito,sans-serif';x.fillStyle='#8aa0b5';x.fillText((S.title||'CNL')+' · '+new Date().toLocaleDateString()+'   ★ = Leader',W/2,H-32);
+  x.font='800 24px Nunito,sans-serif';x.fillStyle='#8aa0b5';x.fillText((S.title||'CNL Auction')+' · '+new Date().toLocaleDateString()+'   ★ = Leader',W/2,H-32);
 }
 function resizeFit(file,mw,mh,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{let sc=Math.min(mw/im.width,mh/im.height,1),out;for(let k=0;k<6;k++){const c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/png');if(out.length>100000)out=c.toDataURL('image/jpeg',.85);if(out.length<100000)break;sc*=.75}cb(out)};im.src=r.result};r.readAsDataURL(file)}
 function finalView(m){
@@ -360,17 +373,18 @@ function finalView(m){
     h('div',{class:'row'},h('label',{},cb,' show prices'),h('button',{class:'pri',onclick:()=>{const a=document.createElement('a');a.href=cv.toDataURL('image/png');a.download='final-teams.png';a.click()}},'⬇ Download image')))),h('div',{class:'card',style:'padding:8px'},cv));
   drawPoster(cv,false);
 }
-function watchView(m){m.append(liveCard(),presenceBar(),h('div',{class:'grid'},h('div',{},wheelCard()),h('div',{},teamsCard(),logCard())),tiles())}
+function watchView(m){const wf=wheelFirst();if(wf)m.append(wheelCard());m.append(liveCard(),presenceBar(),peopleCard(),h('div',{class:'grid'},h('div',{},wf?null:wheelCard()),h('div',{},teamsCard(),logCard())),tiles())}
 
 function capView(m){
   if(role==='spectator'||!myTeam){
-    const sel=h('select',{},S.teams.map(t=>h('option',{value:t.id},t.name))),pin=h('input',{placeholder:'Team PIN',inputmode:'numeric',maxlength:4,style:'width:110px'});
+    const sel=h('select',{onchange:e=>{capSel=e.target.value;e.target.blur()}},S.teams.map(t=>h('option',{value:t.id,selected:t.id===capSel?'selected':null},t.name))),pin=h('input',{placeholder:'Team PIN',inputmode:'numeric',maxlength:4,style:'width:110px'});
     const go=()=>{LS.set('cnl_cap',JSON.stringify({team:sel.value,pin:pin.value}));send({type:'loginCaptain',team:sel.value,pin:pin.value})};
     pin.onkeydown=e=>{if(e.key==='Enter')go()};
     m.append(h('div',{class:'card'},h('h3',{style:'margin-top:0'},'Leader login'),h('div',{class:'row'},sel,pin,h('button',{class:'pri',onclick:go},'Enter')),h('p',{class:'mut'},'Ask the host for your team PIN.')));return}
   const t=S.teams.find(x=>x.id===myTeam),ti=tinfo(t);
   m.append(h('div',{class:'card'},h('div',{class:'row',style:'justify-content:space-between'},h('b',{style:'font-size:20px'},logo(t,36),t.name),h('button',{onclick:()=>{LS.del('cnl_cap');send({type:'logout'})}},'Leave')),
     h('div',{class:'stats'},h('span',{},'Purse ',h('b',{},rs(ti.left))),h('span',{},'Spots ',h('b',{},ti.slots)),h('span',{},'Max bid ',h('b',{},rs(ti.maxBid))))));
+  const wf=wheelFirst();if(wf)m.append(wheelCard());
   m.append(liveCard());
   if(S.status==='bidding'){const mine=S.cur.ht===myTeam,mn=minNext();
     const bt=(label,amt)=>h('button',{class:'pri big',disabled:mine||S.cur.paused||amt>ti.maxBid||amt<mn,onclick:()=>send({type:'bid',amt})},label);
@@ -380,7 +394,7 @@ function capView(m){
     const ci=h('input',{type:'number',step:S.cfg.incs[0],placeholder:'Custom',style:'width:100px',value:customVal,oninput:e=>customVal=e.target.value});
     row.append(ci,h('button',{onclick:()=>send({type:'bid',amt:Number(ci.value)})},'Bid custom'));
     m.append(h('div',{class:'card'},mine?h('div',{class:'gold'},'✔ You hold the highest bid'):null,row))}
-  m.append(presenceBar(),tiles(),wheelCard());
+  m.append(presenceBar(),peopleCard(),tiles());if(!wf)m.append(wheelCard());
 }
 
 /* ---- host ---- */
@@ -404,16 +418,17 @@ function hostView(m){
     b('Return unsold to pool ('+S.unsold.length+')',{type:'respinUnsold'},{disabled:!S.unsold.length}),
     S.nextAt?b('Cancel auto-next',{type:'cancelNext'}):null),
     h('div',{class:'mut',id:'nx',style:'margin-top:8px'})));
-  m.append(liveCard(),presenceBar());
+  const wf=wheelFirst();if(wf)m.append(wheelCard());
+  m.append(liveCard(),presenceBar(),peopleCard());
   if(bid){const tsel=h('select',{},S.teams.map(t=>h('option',{value:t.id},t.name))),ai=h('input',{type:'number',step:10,placeholder:'Amount',value:minNext(),style:'width:100px'});
     m.append(h('div',{class:'card'},h('b',{},'Place bid for a leader'),h('div',{class:'row',style:'margin-top:8px'},tsel,ai,h('button',{class:'pri',onclick:()=>send({type:'hostBid',team:tsel.value,amt:Number(ai.value)})},'Bid'))))}
-  m.append(h('div',{class:'grid'},wheelCard(),tiles()));
+  m.append(h('div',{class:'grid'},wf?null:wheelCard(),tiles()));
   // settings
   const cf={};const fld=(k,l)=>{cf[k]=h('input',{type:'number',value:S.cfg[k],style:'width:70px',disabled:!idle});return h('label',{},l+' ',cf[k])};
   const auto=h('input',{type:'checkbox'});auto.checked=!!S.cfg.auto;const nl=h('input',{type:'checkbox'});nl.checked=S.cfg.needLeader!==false;
   m.append(h('div',{class:'card'},h('b',{},'Settings'),h('div',{class:'row',style:'margin:8px 0'},fld('purse','Purse'),fld('squad','Squad'),fld('timer','First timer s'),fld('bump','Bid resets to s'),fld('reserve','Min base'),h('label',{},auto,' Auto next player'),h('label',{},nl,' Need ≥1 leader online to spin'),
     h('button',{disabled:!idle,onclick:()=>{const c={auto:auto.checked,needLeader:nl.checked};Object.keys(cf).forEach(k=>c[k]=cf[k].value);send({type:'cfg',cfg:c});toast('Saved')}},'Save'))));
-  const ti1=h('input',{value:S.title||'CNL',style:'width:240px'}),au=h('input',{value:S.auctioneer||'',placeholder:'Auctioneer name',style:'width:180px'});
+  const ti1=h('input',{value:S.title||'CNL Auction',style:'width:240px'}),au=h('input',{value:S.auctioneer||'',placeholder:'Auctioneer name',style:'width:180px'});
   m.append(h('div',{class:'card'},h('b',{},'Auction details'),h('div',{class:'row',style:'margin-top:8px'},h('label',{},'Auction name ',ti1),h('label',{},'Auctioneer ',au),h('label',{class:'mut'},'Auction logo ',h('input',{type:'file',accept:'image/*',onchange:e=>{const f=e.target.files[0];if(f)resizeFit(f,700,260,d=>send({type:'setMainLogo',logo:d}))}})),S.mainLogo&&h('button',{class:'dng',onclick:()=>send({type:'setMainLogo',logo:null})},'Remove logo'),h('button',{class:'pri',onclick:()=>{send({type:'setMeta',title:ti1.value,auctioneer:au.value});toast('Saved')}},'Save'))));
   const T=tiersOf().map(t=>Object.assign({},t));
   m.append(h('div',{class:'card'},h('b',{},'Sold celebrations by price'),h('div',{class:'mut'},'Pick a text and (optional) GIF link per price level. Leave GIF empty to use the built-in animation + team logo.'),
