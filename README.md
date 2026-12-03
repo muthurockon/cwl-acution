@@ -1,4 +1,4 @@
-# CNN Auction
+# CNL
 
 Live player auction: spin wheel, 15-second bid reset, auto next player, host login, captain PINs.
 
