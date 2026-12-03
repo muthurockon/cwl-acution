@@ -81,6 +81,22 @@ header #conn{color:#ffe9b0}
 .fl{animation:flick .15s infinite alternate;transform-box:fill-box;transform-origin:50% 100%}@keyframes flick{to{transform:scale(1.18,1.3)}}
 .pbar{padding:10px 14px}.pchip{background:#0c1620;border:2px solid #51667c;border-radius:20px;padding:3px 12px;font-size:14px;color:var(--mut)}.pchip b{color:var(--gold);font-family:"Lilita One";font-size:16px}
 .lchip{display:inline-flex;align-items:center;gap:6px;background:#0c1620;border:2px solid #51667c;border-radius:20px;padding:3px 10px;font-size:13px;color:var(--mut);opacity:.6}.lchip.on{opacity:1;border-color:var(--grn);color:#fff}.lchip .logo{margin:0}.lchip .dot{margin:0 0 0 4px}
+
+#chatdock{position:fixed;right:14px;bottom:14px;z-index:25;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#chatbtn{border-radius:30px;font-size:17px;padding:10px 18px;position:relative}
+#chatbtn .bg{position:absolute;top:-8px;right:-6px;background:#e5484d;color:#fff;border-radius:12px;padding:1px 7px;font-size:12px}
+#chatpanel{width:350px;max-width:92vw;height:440px;max-height:70vh;background:linear-gradient(#35475a,#27384a);border:3px solid #0c1620;border-radius:14px;box-shadow:inset 0 0 0 2px #51667c,0 8px 20px rgba(0,0,0,.6);display:none;flex-direction:column;overflow:hidden}
+#chatpanel.on{display:flex}
+#chatpanel .hd{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#7a4b22;border-bottom:3px solid #3c2410;font-family:"Lilita One"}
+#cmsgs{flex:1;overflow:auto;padding:8px 10px;font-size:14px}
+.cm{margin-bottom:6px;word-break:break-word}.cm .nm{font-weight:800;color:#ffe9b0}.cm .tg{font-size:11px;padding:1px 6px;border-radius:8px;margin-left:4px;background:#0d3b4a;color:#6fd3ea}.cm .tg.host{background:#5a3a00;color:var(--gold)}.cm .x{cursor:pointer;color:#ff9b9b;margin-left:6px}
+.cm.big .tx{font-size:24px}
+#cem{display:flex;gap:4px;padding:4px 8px;flex-wrap:wrap}#cem button{padding:2px 8px;font-size:18px;border-bottom-width:3px}
+#cin{display:flex;gap:6px;padding:8px;border-top:2px solid #0c1620;flex-wrap:wrap}#cin input{flex:1;min-width:0}
+#cnote{font-size:12px;color:var(--mut);padding:0 10px 6px}
+#float{position:fixed;inset:0;pointer-events:none;z-index:18;overflow:hidden}
+.fe{position:absolute;bottom:-40px;font-size:40px;animation:rise 4s ease-out forwards}
+@keyframes rise{to{transform:translateY(-95vh) rotate(25deg);opacity:0}}
 </style>
 </head>
 <body>
@@ -90,30 +106,69 @@ header #conn{color:#ffe9b0}
   <div class="tabs"><button data-t="watch" class="on">Watch</button><button data-t="cap">Leader Login</button><button data-t="host">Host Login</button><button data-t="final">Final Teams</button><button data-t="log">Full Log</button></div></div>
 </header>
 <main id="main"></main>
+<div id="float"></div>
+<div id="namebox" style="display:none;position:fixed;inset:0;z-index:40;background:rgba(8,14,22,.85);align-items:center;justify-content:center"><div class="card" style="max-width:360px;text-align:center"><h3 style="margin-top:0">👋 Welcome!</h3><div class="mut" style="margin-bottom:10px">Enter your name so the host can see who is watching.</div><input id="nmin" maxlength="20" placeholder="Your name" style="width:100%;margin-bottom:10px"><div class="row" style="justify-content:center"><button class="pri" id="nmgo">Join</button><button id="nmskip">Skip</button></div></div></div>
+<div id="chatdock"><div id="chatpanel"><div class="hd"><span>💬 Live chat</span><span><button id="ctog" style="display:none;padding:2px 8px;font-size:12px"></button> <button id="cclose" style="padding:2px 8px">✕</button></span></div>
+<div id="cmsgs"></div><div id="cem"></div><div id="cnote"></div><div id="cin"><input id="cname" placeholder="Your name" maxlength="20" style="width:100%"><input id="ctext" placeholder="Say something… (140 max)" maxlength="140"><button class="pri" id="csend">Send</button></div></div>
+<button id="chatbtn" class="pri">💬 Chat<span class="bg" id="cbg" style="display:none">0</span></button></div>
 <div id="flash"><div><div class="b" id="fb"></div><div id="fs" style="font-size:24px;margin-top:10px"></div></div></div>
 <div id="toast" class="toast" style="display:none"></div>
 <script>
 const $=s=>document.querySelector(s);
 function h(tag,a,...k){const e=document.createElement(tag);for(const[x,v]of Object.entries(a||{})){if(x==='class')e.className=v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else if(x==='disabled')e.disabled=!!v;else if(v!==false&&v!=null)e.setAttribute(x,v)}for(const c of k.flat(2)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 const rs=n=>'Rs '+n;
+const LEVELS=['Legend 1','Legend 2','Legend 3','Electro 33','Dragon 30'];
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
 
-let LOGROWS=[],lastLogSeq=-1,logFilter='all',PRES=null,ws,S=null,role='spectator',myTeam=null,PINS=null,skew=0,tab='watch',rot=0,voice=true;
+let PLAN=[],LOGROWS=[],lastLogSeq=-1,logFilter='all',PRES=null,ws,S=null,role='spectator',myTeam=null,PINS=null,skew=0,tab='watch',rot=0,voice=true;
 let customVal='',lastFlashKey=null,lastSpinAt=null;
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 
 function connect(){
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
-  ws.onopen=()=>{setConn(true);const tok=LS.get('cnl_tok');if(tok)send({type:'resumeHost',tok});const c=JSON.parse(LS.get('cnl_cap')||'null');if(c)send({type:'loginCaptain',team:c.team,pin:c.pin})};
+  ws.onopen=()=>{setConn(true);sendName();const tok=LS.get('cnl_tok');if(tok)send({type:'resumeHost',tok});const c=JSON.parse(LS.get('cnl_cap')||'null');if(c)send({type:'loginCaptain',team:c.team,pin:c.pin})};
   ws.onclose=()=>{setConn(false);setTimeout(connect,1500)};
   ws.onmessage=ev=>{const m=JSON.parse(ev.data);
-    if(m.type==='state'){skew=Date.now()-m.now;PRES=m.presence;S=m.S;role=m.role;myTeam=m.team;PINS=m.pins;
-      if(role==='host'&&S)LS.set('cnl_backup',JSON.stringify({S,PINS}));
+    if(m.type==='state'){skew=Date.now()-m.now;PRES=m.presence;PLAN=m.plan||[];S=m.S;role=m.role;myTeam=m.team;PINS=m.pins;
+      if(role==='host'&&S)LS.set('cnl_backup',JSON.stringify({S,PINS,plan:PLAN}));
       onState();render()}
     else if(m.type==='log'){LOGROWS=m.rows;if(tab==='log')render()}
+    else if(m.type==='chatlog'){chatRows=m.rows;chatOn=m.on;chatRenderAll()}
+    else if(m.type==='chat'){chatRows.push(m.msg);if(chatRows.length>150)chatRows.shift();chatAdd(m.msg);if(!chatOpen){chatUnread++;chatBadge()}if(EMO.test(m.msg.text))floatEmoji(m.msg.text)}
+    else if(m.type==='chatDel'){chatRows=chatRows.filter(x=>x.id!==m.id);chatRenderAll()}
+    else if(m.type==='chatState'){chatOn=m.on;chatUI()}
+    else if(m.type==='chatWait'){chatNext=m.off?Infinity:Date.now()+m.secs*1000;if(m.off)toast('Chat is turned off by the host');chatUI()}
+    else if(m.type==='chatSent'){chatNext=Date.now()+30000;$('#ctext').value='';chatUI()}
     else if(m.type==='err')toast(m.msg);
     else if(m.type==='token'){if(m.tok)LS.set('cnl_tok',m.tok);else LS.del('cnl_tok')}};
 }
+function sendName(){send({type:'setName',cid:CID,name:LS.get('cnl_name')||''})}
+/* ---- live chat (persistent dock, survives page re-renders) ---- */
+let chatRows=[],chatOn=true,chatOpen=false,chatUnread=0,chatNext=0,chatRole='';
+const EMO=/^[\p{Extended_Pictographic}\s\u200d\ufe0f]+$/u;
+const CID=(()=>{let v=LS.get('cnl_cid');if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);LS.set('cnl_cid',v)}return v})();
+function chatEl(x){const d=h('div',{class:'cm'+(EMO.test(x.text)?' big':'')},h('span',{class:'nm'},x.name),x.tag?h('span',{class:'tg'+(x.role==='host'?' host':'')},x.tag):null,role==='host'?h('span',{class:'x',title:'Delete',onclick:()=>send({type:'chatDel',id:x.id})},'✕'):null,h('div',{class:'tx'},x.text));return d}
+function chatAdd(x){const b=$('#cmsgs'),near=b.scrollHeight-b.scrollTop-b.clientHeight<80;b.append(chatEl(x));if(near)b.scrollTop=b.scrollHeight}
+function chatRenderAll(){const b=$('#cmsgs');b.innerHTML='';chatRows.forEach(x=>b.append(chatEl(x)));b.scrollTop=b.scrollHeight;chatUI()}
+function chatBadge(){const g=$('#cbg');g.style.display=chatUnread?'inline':'none';g.textContent=chatUnread>99?'99+':chatUnread}
+function floatEmoji(t){const g=[...t.replace(/\s/g,'')].slice(0,3);g.forEach((e,i)=>{const s=document.createElement('span');s.className='fe';s.textContent=e;s.style.left=(10+Math.random()*80)+'%';s.style.animationDelay=(i*.25)+'s';$('#float').append(s);setTimeout(()=>s.remove(),4500)})}
+function chatUI(){
+  if(chatRole!==role){chatRole=role;const b=$('#cmsgs');b.innerHTML='';chatRows.forEach(x=>b.append(chatEl(x)));b.scrollTop=b.scrollHeight}
+  const left=Math.max(0,Math.ceil((chatNext-Date.now())/1000)),isHost=role==='host',blocked=!isHost&&(!chatOn||left>0);
+  $('#csend').disabled=blocked;$('#csend').textContent=!chatOn&&!isHost?'Off':left>0&&!isHost?left+'s':'Send';
+  $('#ctext').disabled=!chatOn&&!isHost;$('#cname').style.display=(role==='spectator')?'block':'none';
+  $('#cnote').textContent=!chatOn?'Chat is turned off by the host':isHost?'You are the host: no wait time':'One message or emoji every 30 seconds';
+  const t=$('#ctog');t.style.display=isHost?'inline':'none';t.textContent=chatOn?'Turn off':'Turn on'}
+function sendChat(text){text=(text||'').trim();if(!text)return;const nm=$('#cname').value.trim();if(role==='spectator'&&!nm){toast('Enter your name first');return}if(nm&&nm!==LS.get('cnl_name')){LS.set('cnl_name',nm);sendName()}send({type:'chat',cid:CID,name:nm,text})}
+(function initChat(){
+  $('#cname').value=LS.get('cnl_name')||'';
+  if(!LS.get('cnl_name')&&!LS.get('cnl_skip')){const nb=$('#namebox');nb.style.display='flex';const go=()=>{const v=$('#nmin').value.trim();if(v){LS.set('cnl_name',v);$('#cname').value=v;sendName()}else LS.set('cnl_skip','1');nb.style.display='none'};$('#nmgo').onclick=go;$('#nmin').onkeydown=e=>{if(e.key==='Enter')go()};$('#nmskip').onclick=()=>{LS.set('cnl_skip','1');nb.style.display='none'}}
+  ['👏','🔥','😂','😮','💰','👑','😭','🎉'].forEach(e=>$('#cem').append(h('button',{onclick:()=>sendChat(e)},e)));
+  $('#csend').onclick=()=>sendChat($('#ctext').value);$('#ctext').onkeydown=e=>{if(e.key==='Enter')sendChat($('#ctext').value)};
+  $('#chatbtn').onclick=()=>{chatOpen=!chatOpen;$('#chatpanel').classList.toggle('on',chatOpen);if(chatOpen){chatUnread=0;chatBadge();const b=$('#cmsgs');b.scrollTop=b.scrollHeight}};
+  $('#cclose').onclick=()=>{chatOpen=false;$('#chatpanel').classList.remove('on')};
+  $('#ctog').onclick=()=>send({type:'chatToggle'});setInterval(chatUI,500);chatUI();
+})();
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 function setConn(ok){$('#conn').innerHTML='<i class="dot '+(ok?'ok':'')+'"></i>'+(ok?(role==='host'?'host':role==='captain'?'leader':'live'):'reconnecting…')}
 const now=()=>Date.now()-skew;
@@ -222,7 +277,7 @@ function liveCard(){
   else if(S.status==='spinning')c.append(h('div',{class:'pname mut'},'Spinning…'));
   else if(S.last)c.append(h('div',{class:'pname'},S.last.kind==='sold'?'SOLD: '+S.last.n:'UNSOLD: '+S.last.n),
       S.last.kind==='sold'&&h('div',{class:'bidamt'},rs(S.last.amt)+' → '+S.last.team),h('div',{class:'mut',id:'nx',style:'text-align:center'}));
-  else c.append(h('div',{class:'pname mut'},S.pool.length?'Waiting for host to spin':'Auction finished'));
+  else c.append(h('div',{class:'pname mut'},'Waiting for the next player…'));
   return c}
 function wheelCard(){const c=h('div',{class:'card'});
   c.append(h('div',{id:'wheelbox'},h('div',{id:'ptr'}),h('canvas',{id:'wheel',width:600,height:600})),
@@ -241,6 +296,7 @@ function presenceBar(){
   const P=PRES||{viewers:0,leaders:[]},sold=S.teams.reduce((a,t)=>a+t.players.filter(p=>p.k==='A').length,0);
   const chip=(l,v)=>h('span',{class:'pchip'},l+' ',h('b',{},v));
   return h('div',{class:'card pbar'},h('div',{class:'row'},chip('👀 Viewing',P.viewers),chip('🎯 Players left',S.pool.length),chip('✅ Sold',sold),chip('❌ Unsold',S.unsold.length),chip('👑 Leaders online',P.leaders.length+'/'+S.teams.length)),
+    role==='host'&&P.people?h('div',{style:'margin-top:8px'},h('div',{class:'mut',style:'font-size:13px;margin-bottom:4px'},'👥 Who is here ('+P.people.length+')'),h('div',{class:'row'},P.people.map(p=>{const tm=p.t&&S.teams.find(x=>x.id===p.t);return h('span',{class:'pchip'},(p.r==='host'?'🎙 ':p.r==='captain'?'👑 ':'👀 ')+p.n+(tm?' ('+tm.name+')':''))}))):null,
     h('div',{class:'row',style:'margin-top:8px'},S.teams.map(t=>{const on=P.leaders.includes(t.id);return h('span',{class:'lchip'+(on?' on':'')},logo(t,22),t.name,h('i',{class:'dot'+(on?' ok':'')}))})))}
 
 /* ---- full log ---- */
@@ -335,7 +391,7 @@ function hostLogin(){
 function setupCard(){
   const pi=h('input',{type:'number',value:1000,style:'width:100px'});const bk=LS.get('cnl_backup');
   return h('div',{class:'card'},h('h3',{style:'margin-top:0'},'Create CNL auction'),h('div',{class:'row'},h('label',{},'Purse per team (Rs) ',pi),h('button',{class:'pri',onclick:()=>send({type:'create',purse:Number(pi.value)||1000})},'Create auction')),
-    bk&&h('div',{style:'margin-top:12px'},h('button',{onclick:()=>{const b=JSON.parse(bk);send({type:'restore',S:b.S,PINS:b.PINS})}},'Restore last backup from this browser'),h('span',{class:'mut'},' (use if the server restarted mid-auction)')))}
+    bk&&h('div',{style:'margin-top:12px'},h('button',{onclick:()=>{const b=JSON.parse(bk);send({type:'restore',S:b.S,PINS:b.PINS,plan:b.plan})}},'Restore last backup from this browser'),h('span',{class:'mut'},' (use if the server restarted mid-auction)')))}
 function hostView(m){
   if(!HOST()){m.append(hostLogin());return}
   const idle=S.status==='idle',bid=S.status==='bidding',lon=(PRES&&PRES.leaders.length)||0;
@@ -371,15 +427,21 @@ function hostView(m){
     S.teams.map(t=>{const tn=h('input',{value:t.name,style:'width:170px'}),lf=h('input',{type:'file',accept:'image/*',onchange:e=>{const f=e.target.files[0];if(f)resizeImg(f,d=>send({type:'setLogo',team:t.id,logo:d}))}});
       return h('div',{style:'border-top:1px solid var(--line);padding:10px 0'},
         h('div',{class:'row'},logo(t,40),tn,h('button',{onclick:()=>send({type:'renameTeam',team:t.id,name:tn.value})},'Rename'),h('label',{class:'mut'},'Logo ',lf),t.logo&&h('button',{class:'dng',onclick:()=>send({type:'setLogo',team:t.id,logo:null})},'Remove logo')),
-        t.players.map((p,i)=>{const pn=h('input',{value:p.n,style:'width:150px'}),pl=h('select',{},['Legend 1','Legend 2','Legend 3','Dragon 30'].map(x=>h('option',{selected:x===p.l?'selected':null},x))),pp=h('input',{type:'number',value:p.p,step:10,style:'width:70px',disabled:p.k==='L'});
+        t.players.map((p,i)=>{const pn=h('input',{value:p.n,style:'width:150px'}),pl=h('select',{},LEVELS.map(x=>h('option',{selected:x===p.l?'selected':null},x))),pp=h('input',{type:'number',value:p.p,step:10,style:'width:70px',disabled:p.k==='L'});
           return h('div',{class:'row',style:'margin-top:6px;margin-left:16px'},h('span',{class:'tag '+p.k},p.k==='L'?'Leader':p.k==='R'?'Retained':'Bought'),pn,pl,h('label',{},'Rs ',pp),h('button',{disabled:!idle,onclick:()=>send({type:'editPlayer',team:t.id,idx:i,name:pn.value,level:pl.value,price:Number(pp.value)})},'Save'))})) })));
+  // hidden pick-order plan (host only; never sent to viewers or leaders)
+  const inPlan=new Set(PLAN.map(p=>p.id)),others=S.pool.filter(p=>!inPlan.has(p.id)),lsel=h('select',{},others.map(p=>h('option',{value:p.id},p.n))),ppos=h('input',{type:'number',min:1,placeholder:'pos',style:'width:70px'});
+  const sorted=PLAN.slice().sort((a,b)=>(a.target||999)-(b.target||999));
+  m.append(h('div',{class:'card'},h('b',{},'🎯 Pick-order plan (hidden from everyone else)'),h('div',{class:'mut'},'Everyone stays on the wheel. These players are only picked at their planned turn. Position 10 = the 10th spin of the auction.'),
+    h('div',{class:'row',style:'margin-top:8px'},sorted.length?sorted.map(p=>h('span',{class:'tag'},p.n+' → '+(p.target?'spin #'+p.target:'last')+' ',h('button',{style:'padding:2px 8px',onclick:()=>send({type:p.target?'clearTarget':'clearLast',id:p.id})},'✕'))):h('span',{class:'mut'},'No plan')),
+    h('div',{class:'row',style:'margin-top:8px'},lsel,ppos,h('button',{disabled:!others.length,onclick:()=>send({type:'setTarget',id:lsel.value,pos:Number(ppos.value)})},'Set spin #'),h('button',{disabled:!others.length,onclick:()=>send({type:'setLast',id:lsel.value})},'Make last'))));
   // manage players
-  const nm=h('input',{placeholder:'Player name',style:'width:150px'}),lv=h('select',{},['Legend 1','Legend 2','Legend 3','Dragon 30'].map(x=>h('option',{},x))),bs=h('input',{type:'number',value:50,step:10,style:'width:70px',title:'Base price (pool) / price paid (team)'});
+  const nm=h('input',{placeholder:'Player name',style:'width:150px'}),lv=h('select',{},LEVELS.map(x=>h('option',{},x))),bs=h('input',{type:'number',value:50,step:10,style:'width:70px',title:'Base price (pool) / price paid (team)'});
   const to=h('select',{},h('option',{value:'pool'},'Auction pool'),S.teams.map(t=>h('option',{value:t.id},'Team: '+t.name)));
   const del=(o,l)=>h('button',{class:'dng',style:'padding:2px 8px',disabled:!idle,onclick:()=>{if(confirm('Remove '+l+'?'))send(o)}},'✕');
   m.append(h('div',{class:'card'},h('b',{},'Manage players'),!idle&&h('div',{class:'mut'},' (editing unlocks between players)'),
     h('div',{class:'row',style:'margin:8px 0'},nm,lv,h('label',{},'Rs ',bs),to,h('button',{class:'pri',disabled:!idle,onclick:()=>{send({type:'addPlayer',name:nm.value,level:lv.value,base:Number(bs.value),price:Number(bs.value),to:to.value});nm.value=''}},'Add player')),
-    h('div',{class:'mut'},'Pool ('+S.pool.length+')'),h('div',{class:'row'},S.pool.map(p=>h('span',{class:'tag'},p.n+' · '+p.l+' · '+p.b+' ',del({type:'removePlayer',from:'pool',id:p.id},p.n)))),
+    h('div',{class:'mut'},'Pool ('+S.pool.length+') · edit name / level / base price'),S.pool.map(p=>{const pn=h('input',{value:p.n,style:'width:150px'}),pl=h('select',{},LEVELS.map(x=>h('option',{selected:x===p.l?'selected':null},x))),pb=h('input',{type:'number',value:p.b,step:10,style:'width:70px'});return h('div',{class:'row',style:'margin-top:4px'},pn,pl,h('label',{},'Rs ',pb),h('button',{disabled:!idle,onclick:()=>send({type:'editPool',id:p.id,name:pn.value,level:pl.value,base:Number(pb.value)})},'Save'),del({type:'removePlayer',from:'pool',id:p.id},p.n))}),
     S.unsold.length?h('div',{class:'mut',style:'margin-top:8px'},'Unsold'):null,h('div',{class:'row'},S.unsold.map(p=>h('span',{class:'tag'},p.n+' ',del({type:'removePlayer',from:'unsold',id:p.id},p.n)))),
     h('div',{class:'mut',style:'margin-top:8px'},'Team players'),
     S.teams.map(t=>h('div',{style:'margin:4px 0'},h('b',{},t.name+': '),h('span',{class:'row',style:'display:inline-flex'},t.players.map((p,i)=>h('span',{class:'tag'},p.n+(p.p?' ('+p.p+')':'')+' ',del({type:'removePlayer',from:t.id,idx:i},p.n))))))));

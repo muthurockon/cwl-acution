@@ -23,13 +23,24 @@ const SEED = {
     { id: 't5', name: 'Vigorous Wizards', players: [['Determanator', 'Legend 2', 'L'], ['Jegan', 'Legend 2', 'R']] },
     { id: 't6', name: 'The Elites', players: [['Kathir', 'Legend 1', 'L'], ['Knull', 'Legend 2', 'R']] },
   ],
-  auction: [['Reno', 'Legend 3', 50], ['Wet Concrete', 'Legend 2', 70], ['Strix', 'Legend 3', 50], ['Dinesh', 'Legend 3', 50], ['Ghost', 'Legend 2', 70], ['KD prabha', 'Dragon 30', 50], ['Vishal', 'Legend 3', 50], ['Jeffrin', 'Legend 3', 50], ['JRRR', 'Legend 3', 50], ['Asuran OP', 'Legend 2', 70], ['Ajay Dharshan', 'Legend 1', 100], ['Romima', 'Legend 3', 50], ['JC Navi', 'Legend 3', 50], ['Kabil Kabilan', 'Legend 2', 70], ['Dani Sasi', 'Legend 2', 70], ['Kaipulla', 'Legend 3', 50], ['Kingfisher', 'Legend 3', 50], ['JC Shan', 'Legend 2', 70], ['JC Rocky', 'Legend 2', 70]],
+  auction: [['Reno', 'Legend 2', 70], ['Wet Concrete', 'Legend 1', 100], ['Strix', 'Legend 3', 50], ['Dinesh', 'Electro 33', 50], ['Ghost', 'Legend 3', 50], ['KD prabha', 'Dragon 30', 50], ['Vishal', 'Legend 3', 50], ['Jeffrin', 'Legend 3', 50], ['JRRR', 'Legend 3', 50], ['Asuran OP', 'Legend 2', 70], ['Ajay Dharshan', 'Legend 1', 100], ['Romima', 'Legend 3', 50], ['JC Navi', 'Legend 3', 50], ['Kabil Kabilan', 'Legend 2', 70], ['Dani Sasi', 'Legend 2', 70], ['JC Vulfric', 'Legend 2', 70], ['Kingfisher', 'Electro 33', 50], ['JC Shan', 'Legend 2', 70], ['Hemaraj Rocky', 'Legend 2', 70]],
 };
 
+const TARGETS = { 'Reno': 'mid', 'Wet Concrete': '1-3' };   // scheduled picks (hidden): mid-auction, and one of the first three
+const LAST_ORDER = ['Kaipulla', 'Ghost'];   // stay on the wheel, but are only picked once everyone else is done (in this order)
+const CHAT_MS = 30000;            // one message/emoji per person per 30 s
+const CHAT = []; let chatOn = true, chatSeq = 0;
+const lastPost = new Map(), ipPosts = new Map();
+setInterval(() => { const now = Date.now(); for (const [k, v] of lastPost) if (now - v > CHAT_MS) lastPost.delete(k); for (const [k, v] of ipPosts) { const a = v.filter(t => now - t < CHAT_MS); a.length ? ipPosts.set(k, a) : ipPosts.delete(k); } }, 60000);
 const rnd = n => crypto.randomInt(n);
 const newPin = () => String(1000 + rnd(9000));
 
 const PUB_DIR = () => [path.join(__dirname, 'public'), __dirname].find(d => fs.existsSync(path.join(d, 'index.html'))) || __dirname;
+function planPool() {
+  const pool = SEED.auction.map((p, i) => { const o = { id: 'a' + i, n: p[0], l: p[1], b: p[2] }; if (LAST_ORDER.includes(p[0])) o.last = LAST_ORDER.indexOf(p[0]) + 1; return o; });
+  pool.forEach(o => { const t = TARGETS[o.n]; if (t === 'mid') o.target = Math.ceil(pool.length / 2); else if (t === '1-3') o.target = 1 + rnd(3); });
+  return pool;
+}
 function build(purse) {
   return {
     cfg: { purse, squad: 5, reserve: 50, timer: 20, bump: 15, auto: true, needLeader: true, incs: [10, 20, 50] },
@@ -37,7 +48,8 @@ function build(purse) {
       id: t.id, name: t.name, ...(fs.existsSync(path.join(PUB_DIR(), 'logos', t.id + '.jpg')) ? { logo: '/logos/' + t.id + '.jpg' } : {}),
       players: t.players.map(p => ({ n: p[0], l: p[1], k: p[2], p: p[2] === 'R' ? RETENTION_COST : 0 })),
     })),
-    pool: SEED.auction.map((p, i) => ({ id: 'a' + i, n: p[0], l: p[1], b: p[2] })),
+    pool: planPool(),
+    spinNo: 0,
     tiers: [{ max: 100, label: 'GOOD BUY', gif: '' }, { max: 200, label: 'GREAT BUY!', gif: '' }, { max: 300, label: 'EPIC BUY!!', gif: '' }, { max: 1e9, label: 'LEGENDARY!!!', gif: '' }],
     title: 'CNN Auction', auctioneer: '',
     unsold: [], cur: null, status: 'idle', last: null, spin: null, nextAt: 0, log: [], seq: 0, undo: null,
@@ -101,8 +113,16 @@ function startSpin() {
   if (S.cfg.needLeader !== false && !presence().leaders.length) return 'Need at least 1 leader online to spin';
   if (S.status === 'spinning' || S.status === 'bidding') return 'A player is already live';
   if (!S.pool.length) return 'No players left in the pool';
-  const i = rnd(S.pool.length), p = S.pool[i];
-  S.cur = { id: p.id, n: p.n, l: p.l, b: p.b, hi: 0, ht: null, end: 0, paused: false, left: 0, hist: [] };
+  const k = (S.spinNo || 0) + 1, minBy = (arr, f) => arr.reduce((a, b) => (f(b) < f(a) ? b : a));
+  const due = S.pool.filter(x => x.target && x.target <= k), normal = S.pool.filter(x => !x.target && !x.last), later = S.pool.filter(x => x.target), lastOnes = S.pool.filter(x => x.last && !x.target);
+  let p;
+  if (due.length) p = minBy(due, x => x.target);
+  else if (normal.length) p = normal[rnd(normal.length)];
+  else if (later.length) p = minBy(later, x => x.target);
+  else p = minBy(lastOnes, x => x.last);
+  S.spinNo = k;
+  const i = S.pool.indexOf(p);
+  S.cur = { id: p.id, n: p.n, l: p.l, b: p.b, last: p.last, target: p.target, hi: 0, ht: null, end: 0, paused: false, left: 0, hist: [] };
   S.status = 'spinning';
   S.spin = { wheel: S.pool.map(x => x.n), idx: i, at: Date.now(), dur: SPIN_MS };
   S.nextAt = 0; S.last = null;
@@ -127,7 +147,7 @@ function finalize() {
     lg('SOLD: ' + c.n + ' → ' + t.name + ' for Rs ' + c.hi, 'sold', { player: c.n, team: t.name, amt: c.hi });
   } else {
     S.pool = S.pool.filter(x => x.id !== c.id);
-    S.unsold.push({ id: c.id, n: c.n, l: c.l, b: c.b });
+    S.unsold.push({ id: c.id, n: c.n, l: c.l, b: c.b, last: c.last });
     S.last = { kind: 'unsold', n: c.n, l: c.l, at: Date.now() };
     S.undo = null;
     lg('UNSOLD: ' + c.n, 'unsold', { player: c.n });
@@ -155,15 +175,22 @@ app.get('/healthz', (q, r) => r.send('ok'));
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-const pub = () => S && Object.assign({}, S, { undo: !!S.undo, full: undefined });
+const stripPlan = p => { const { last, target, ...r } = p; return r; };
+const pub = () => S && Object.assign({}, S, { undo: !!S.undo, full: undefined, pool: S.pool.map(stripPlan), unsold: S.unsold.map(stripPlan), cur: S.cur ? stripPlan(S.cur) : null });
 function send(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
+let connSeq = 0;
 function presence() {
-  const leaders = new Set(); wss.clients.forEach(w => { if (w.role === 'captain' && w.team) leaders.add(w.team); });
-  return { viewers: wss.clients.size, leaders: [...leaders] };
+  const leaders = new Set(), seen = new Map(), rank = { spectator: 0, captain: 1, host: 2 };
+  wss.clients.forEach(w => {
+    if (w.role === 'captain' && w.team) leaders.add(w.team);
+    const key = w.cid || ('x' + (w.id || (w.id = ++connSeq))), cur = seen.get(key);
+    if (!cur || rank[w.role] > rank[cur.r]) seen.set(key, { n: w.role === 'host' ? ((S && S.auctioneer) || w.name || 'Host') : (w.name || 'Guest'), r: w.role, t: w.team || null });
+  });
+  return { viewers: seen.size, leaders: [...leaders], people: [...seen.values()] };
 }
 let pt = null; function schedPresence() { if (pt) return; pt = setTimeout(() => { pt = null; broadcast(); }, 250); }
 function view(ws) {
-  return { type: 'state', now: Date.now(), presence: presence(), S: pub(), role: ws.role, team: ws.team || null, pins: ws.role === 'host' ? PINS : null };
+  return { type: 'state', now: Date.now(), presence: (() => { const p = presence(); if (ws.role !== 'host') delete p.people; return p; })(), S: pub(), role: ws.role, team: ws.team || null, pins: ws.role === 'host' ? PINS : null , plan: ws.role === 'host' && S ? S.pool.filter(p => p.last || p.target).map(p => ({ id: p.id, n: p.n, last: p.last || 0, target: p.target || 0 })) : null };
 }
 function broadcast() { wss.clients.forEach(ws => send(ws, view(ws))); }
 
@@ -181,7 +208,7 @@ wss.on('connection', (ws, req) => {
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   ws.role = 'spectator'; ws.team = null;
   ws.on('close', schedPresence);
-  send(ws, view(ws)); schedPresence();
+  send(ws, view(ws)); schedPresence(); send(ws, { type: 'chatlog', rows: CHAT, on: chatOn });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const err = e => send(ws, { type: 'err', msg: e });
@@ -206,6 +233,25 @@ wss.on('connection', (ws, req) => {
       else { fail(ip); err('Wrong team PIN'); }
       return;
     }
+    if (m.type === 'setName') { ws.name = String(m.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20); ws.cid = String(m.cid || '').slice(0, 40); schedPresence(); return; }
+    if (m.type === 'chat') {
+      const isHost = ws.role === 'host', now = Date.now();
+      if (!chatOn && !isHost) return send(ws, { type: 'chatWait', off: true });
+      const cid = String(m.cid || '').slice(0, 40) || ip;
+      if (!isHost) {
+        const last = lastPost.get(cid) || 0;
+        if (now - last < CHAT_MS) return send(ws, { type: 'chatWait', secs: Math.ceil((CHAT_MS - (now - last)) / 1000) });
+        if ((ipPosts.get(ip) || []).filter(t => now - t < CHAT_MS).length >= 8) return send(ws, { type: 'chatWait', secs: 10 });
+      }
+      const text = String(m.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 140); if (!text) return;
+      let name = String(m.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20), tag = '';
+      if (isHost) { name = (S && S.auctioneer) || 'Host'; tag = 'Host'; }
+      else if (ws.role === 'captain' && ws.team && S) { const t = S.teams.find(x => x.id === ws.team), ld = t && t.players.find(p => p.k === 'L'); name = ld ? ld.n : 'Leader'; tag = t ? t.name : 'Leader'; }
+      else { if (!name) return send(ws, { type: 'err', msg: 'Enter your name to chat' }); if (/^(host|admin|auctioneer)$/i.test(name)) return send(ws, { type: 'err', msg: 'Pick a different name' }); }
+      if (!isHost) { lastPost.set(cid, now); const a = (ipPosts.get(ip) || []).filter(t => now - t < CHAT_MS); a.push(now); ipPosts.set(ip, a); }
+      const msg = { id: ++chatSeq, t: now, name, tag, text, role: ws.role }; CHAT.push(msg); if (CHAT.length > 150) CHAT.shift();
+      wss.clients.forEach(w => send(w, { type: 'chat', msg })); send(ws, { type: 'chatSent' }); return;
+    }
     if (m.type === 'getLog') { if (S) send(ws, { type: 'log', rows: S.full || [] }); return; }
     if (m.type === 'logout') { ws.role = 'spectator'; ws.team = null; send(ws, view(ws)); schedPresence(); return; }
 
@@ -217,10 +263,12 @@ wss.on('connection', (ws, req) => {
 
     // ---- host only below ----
     if (ws.role !== 'host') return err('Host only');
+    if (m.type === 'chatDel') { const i = CHAT.findIndex(x => x.id === m.id); if (i >= 0) { CHAT.splice(i, 1); wss.clients.forEach(w => send(w, { type: 'chatDel', id: m.id })); } return; }
+    if (m.type === 'chatToggle') { chatOn = !chatOn; wss.clients.forEach(w => send(w, { type: 'chatState', on: chatOn })); return; }
     if (m.type === 'create') {
       S = build(Number(m.purse) || 1000); PINS = {}; S.teams.forEach(t => PINS[t.id] = newPin()); lg('Auction created'); return done();
     }
-    if (m.type === 'restore' && m.S && m.PINS) { S = m.S; PINS = m.PINS; lg('Restored from backup'); return done(); }
+    if (m.type === 'restore' && m.S && m.PINS) { S = m.S; PINS = m.PINS; (m.plan || []).forEach(q => { const p = S.pool.find(x => x.id === q.id); if (p) { if (q.last) p.last = q.last; if (q.target) p.target = q.target; } }); lg('Restored from backup'); return done(); }
     if (!S) return err('Create the auction first');
     switch (m.type) {
       case 'spin': { const e = startSpin(); if (e) return err(e); break; }
@@ -233,12 +281,12 @@ wss.on('connection', (ws, req) => {
       case 'addTime': if (S.status === 'bidding' && !S.cur.paused) S.cur.end += 10000; break;
       case 'endNow': if (S.status === 'bidding') { S.cur.end = Date.now(); } break;
       case 'skip':
-        if (S.cur && S.status !== 'idle') { S.pool = S.pool.filter(x => x.id !== S.cur.id); S.unsold.push({ id: S.cur.id, n: S.cur.n, l: S.cur.l, b: S.cur.b }); lg('Skipped ' + S.cur.n); S.cur = null; S.spin = null; S.status = 'idle'; S.nextAt = 0; }
+        if (S.cur && S.status !== 'idle') { S.pool = S.pool.filter(x => x.id !== S.cur.id); S.unsold.push({ id: S.cur.id, n: S.cur.n, l: S.cur.l, b: S.cur.b, last: S.cur.last }); lg('Skipped ' + S.cur.n); S.cur = null; S.spin = null; S.status = 'idle'; S.nextAt = 0; }
         break;
       case 'undo':
         if (S.undo && S.status === 'idle') {
           const t = S.teams.find(x => x.id === S.undo.tid); t.players.pop();
-          const c = S.undo.c; S.pool.unshift({ id: c.id, n: c.n, l: c.l, b: c.b }); lg('UNDO sale of ' + c.n);
+          const c = S.undo.c; S.pool.unshift({ id: c.id, n: c.n, l: c.l, b: c.b, last: c.last }); lg('UNDO sale of ' + c.n);
           S.undo = null; S.last = null; S.nextAt = 0;
         } break;
       case 'respinUnsold': S.pool.push(...S.unsold); S.unsold = []; lg('Unsold players returned to pool'); break;
@@ -274,6 +322,12 @@ wss.on('connection', (ws, req) => {
         for (let i = 1; i < 3; i++) if (out[i].max <= out[i - 1].max) return err('Price limits must increase'); S.tiers = out; lg('Celebrations updated'); break; }
       case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || 'CNN Auction'; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
       case 'setMainLogo': { if (m.logo === null) delete S.mainLogo; else if (typeof m.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(m.logo) && m.logo.length < 110000) S.mainLogo = m.logo; else return err('Logo too large or not PNG/JPG'); break; }
+      case 'editPool': { if (S.status !== 'idle') return err('Edit players between auctions (while idle)'); const p = S.pool.find(x => x.id === m.id) || S.unsold.find(x => x.id === m.id); if (!p) return;
+        const n = String(m.name || '').trim().slice(0, 40); if (!n) return err('Enter a player name'); p.n = n; p.l = String(m.level || p.l).slice(0, 20); p.b = Math.max(10, Number(m.base) || p.b); lg('Edited pool player: ' + n); break; }
+      case 'setLast': { const p = S.pool.find(x => x.id === m.id); if (!p) return; p.last = Math.max(0, ...S.pool.map(x => x.last || 0)) + 1; break; }
+      case 'setTarget': { const p = S.pool.find(x => x.id === m.id), n = Math.round(Number(m.pos)); if (!p || !(n >= 1)) return err('Enter a position of 1 or more'); p.target = n; delete p.last; break; }
+      case 'clearTarget': { const p = S.pool.find(x => x.id === m.id); if (p) delete p.target; break; }
+      case 'clearLast': { const p = S.pool.find(x => x.id === m.id); if (p) delete p.last; break; }
       case 'cancelNext': S.nextAt = 0; break;
       case 'newPin': if (PINS[m.team]) PINS[m.team] = newPin(); break;
       case 'reset': S = null; PINS = {}; break;
