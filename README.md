@@ -15,3 +15,15 @@ Live player auction: spin wheel, 15-second bid reset, auto next player, host log
 
 ## Run locally
 `HOST_ID=boss HOST_PASS=secret npm start` then open http://localhost:3000
+
+## Leagues
+
+This build runs **JPL (Jallikattu Premier League)** by default – one Render service, no extra variables needed except `HOST_ID` and `HOST_PASS`.
+
+1. Render → Web Service from this repo (Build: `npm install`, Start: `node server.js`).
+2. Env vars: `HOST_ID`, `HOST_PASS`.
+3. Open the URL → Host Login → **Create auction**. The 8 leader PINs are generated then and shown in the Host tab.
+
+JPL defaults: 8 teams (crests in `public/logos/jpl/`), 16 players, base Rs 70, purse Rs 500, squad of 3 (leader + 2 bought). Everything is editable in Host.
+
+CNL is still in the code. To run it, set `LEAGUE=cnl` on a service; nothing else changes.

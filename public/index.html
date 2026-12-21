@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CNL – Clash Nexus League</title>
+<title>Auction</title>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#10202e;--card:#2b3a4a;--card2:#3a4d62;--line:#0c1620;--tx:#fff8e7;--mut:#b9c7d6;--gold:#ffd23f;--red:#e5484d;--grn:#7ed321;--pur:#5b8def;--wood:#7a4b22}
@@ -103,7 +103,7 @@ header #conn{color:#ffe9b0}
 </head>
 <body>
 <header>
-  <h1>⚔️ <span id="ttl">CNL Auction</span> <small id="sub">Clash Nexus League</small></h1>
+  <h1>⚔️ <span id="ttl">…</span> <small id="sub"></small></h1>
   <div class="row"><span id="conn" class="mut" title="Click to see who is watching"><i class="dot"></i>connecting…</span>
   <div class="tabs"><button data-t="watch" class="on">Watch</button><button data-t="cap">Leader Login</button><button data-t="host">Host Login</button><button data-t="final">Final Teams</button><button data-t="log">Full Log</button></div></div>
 </header>
@@ -120,10 +120,11 @@ header #conn{color:#ffe9b0}
 const $=s=>document.querySelector(s);
 function h(tag,a,...k){const e=document.createElement(tag);for(const[x,v]of Object.entries(a||{})){if(x==='class')e.className=v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else if(x==='disabled')e.disabled=!!v;else if(v!==false&&v!=null)e.setAttribute(x,v)}for(const c of k.flat(2)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 const rs=n=>'Rs '+n;
-const LEVELS=['Legend 1','Legend 2','Legend 3','Electro 33','Dragon 30'];
+const TTL=()=>(S&&S.title)||(LGC&&LGC.title)||'Auction';
+const LEVELS=['Player','Captain','Legend 1','Legend 2','Legend 3','Electro 33','Dragon 30'];
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
 
-let capSel='',PLAN=[],LOGROWS=[],lastLogSeq=-1,logFilter='all',PRES=null,ws,S=null,role='spectator',myTeam=null,PINS=null,skew=0,tab='watch',rot=0,voice=true;
+let LGC=null,capSel='',PLAN=[],LOGROWS=[],lastLogSeq=-1,logFilter='all',PRES=null,ws,S=null,role='spectator',myTeam=null,PINS=null,skew=0,tab='watch',rot=0,voice=true;
 let customVal='',lastFlashKey=null,lastSpinAt=null;
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 
@@ -132,7 +133,7 @@ function connect(){
   ws.onopen=()=>{setConn(true);sendName();const tok=LS.get('cnl_tok');if(tok)send({type:'resumeHost',tok});const c=JSON.parse(LS.get('cnl_cap')||'null');if(c)send({type:'loginCaptain',team:c.team,pin:c.pin})};
   ws.onclose=()=>{setConn(false);setTimeout(connect,1500)};
   ws.onmessage=ev=>{const m=JSON.parse(ev.data);
-    if(m.type==='state'){skew=Date.now()-m.now;PRES=m.presence;PLAN=m.plan||[];S=m.S;role=m.role;myTeam=m.team;PINS=m.pins;
+    if(m.type==='state'){skew=Date.now()-m.now;LGC=m.league;PRES=m.presence;PLAN=m.plan||[];S=m.S;role=m.role;myTeam=m.team;PINS=m.pins;
       if(role==='host'&&S)LS.set('cnl_backup',JSON.stringify({S,PINS,plan:PLAN}));
       onState();render()}
     else if(m.type==='log'){LOGROWS=m.rows;if(tab==='log')render()}
@@ -216,7 +217,7 @@ function celebrate(L){
   if(sold){const d=document.createElement('div');d.className='to';d.textContent='to '+L.team+(ld?' by '+ld.n:'');fb.append(d)}
   if(sold&&tier.gif&&/^https:\/\//.test(tier.gif)){const g=document.createElement('img');g.src=tier.gif;g.className='tgif';fb.append(g)}
   else if(lt&&lt.logo){const g=document.createElement('img');g.src=lt.logo;g.className='tlogo';fb.append(g)}
-  $('#fs').textContent=sold?L.n+' · 🪙 '+rs(L.amt)+' · '+((S&&S.title)||'CNL Auction')+(S&&S.auctioneer?' · Auctioneer: '+S.auctioneer:''):L.n+' got no bids · moving on…';
+  $('#fs').textContent=sold?L.n+' · 🪙 '+rs(L.amt)+' · '+TTL()+(S&&S.auctioneer?' · Auctioneer: '+S.auctioneer:''):L.n+' got no bids · moving on…';
   f.style.display='flex';f.querySelectorAll('.conf,.walker').forEach(x=>x.remove());
   if(sold)f.append(walker(ti));
   if(sold){const fx=TIER_FX[ti];for(let i=0;i<fx.n;i++){const e=document.createElement('span');e.className='conf';e.textContent=fx.e[i%fx.e.length];e.style.left=Math.random()*100+'%';e.style.animationDelay=Math.random()*1.8+'s';e.style.fontSize=(22+Math.random()*26)+'px';f.append(e)}}
@@ -224,7 +225,7 @@ function celebrate(L){
   say(sold?'Sold to '+L.team+(ld?' by '+ld.n:'')+'! '+L.n+' for '+L.amt+' rupees. '+TIER_SAY[ti]+' Auction done.':L.n+' unsold.');
 }
 function onState(){
-  {const t=(S&&S.title)||'CNL Auction';$('#ttl').textContent=t;document.title=t;$('#sub').textContent=S&&S.auctioneer?'Auctioneer: '+S.auctioneer:'Clash Nexus League'}
+  {const t=TTL();$('#ttl').textContent=t;document.title=t;$('#sub').textContent=S&&S.auctioneer?'Auctioneer: '+S.auctioneer:((S&&S.sub)||(LGC&&LGC.sub)||'')}
   document.body.style.backgroundImage=S&&S.bg?'linear-gradient(rgba(8,14,22,.55),rgba(8,14,22,.7)),url('+S.bg+')':'';
   if(!S)return;
   if(S.last&&S.last.at!==lastFlashKey){lastFlashKey=S.last.at;if(Date.now()-S.last.at-skew<15000)celebrate(S.last)}
@@ -280,7 +281,7 @@ function liveCard(){
     c.append(h('div',{class:'mut',style:'text-align:center'},S.cur.l+' · base '+rs(S.cur.b)),h('div',{class:'pname'},S.cur.n),
       h('div',{class:'bidamt'},S.cur.ht?rs(S.cur.hi):'No bids yet'),
       h('div',{style:'text-align:center;font-size:18px'},S.cur.ht?(()=>{const t=S.teams.find(x=>x.id===S.cur.ht),ld=t.players.find(p=>p.k==='L');return['Highest: ',logo(t,30),h('b',{class:'gold'},t.name),ld?h('span',{class:'mut'},' · Leader: ',h('b',{style:'color:#fff'},ld.n)):null]})():'Opening at '+rs(S.cur.b)),
-      S.cur.hist&&S.cur.hist.length?h('div',{class:'row',style:'justify-content:center;margin-top:6px'},S.cur.hist.slice(0,5).map(b=>{const t=S.teams.find(x=>x.id===b.t),ld=t.players.find(p=>p.k==='L');return h('span',{class:'pchip'},logo(t,18),t.name+(ld?' ('+ld.n+')':'')+' ',h('b',{},rs(b.a)))})):null,
+      S.cur.hist&&S.cur.hist.length?h('div',{class:'row',style:'justify-content:center;margin-top:6px'},S.cur.hist.slice(0,5).map(b=>{const t=S.teams.find(x=>x.id===b.t),ld=t.players.find(p=>p.k==='L');return h('span',{class:'pchip'},logo(t,18),t.name+(ld?' · '+ld.n:'')+' ',h('b',{},rs(b.a)))})):null,
       h('div',{class:'timer',id:'tm'},Math.ceil(remaining()/1000)+'s'),h('div',{class:'bar',id:'bar'},h('i')))}
   else if(S.status==='spinning')c.append(h('div',{class:'pname mut'},'Spinning…'));
   else if(S.last)c.append(h('div',{class:'pname'},S.last.kind==='sold'?'SOLD: '+S.last.n:'UNSOLD: '+S.last.n),
@@ -340,18 +341,18 @@ function rrect(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,
 function fitText(x,t,maxW,size,font){let s=size;do{x.font='800 '+s+'px '+font;s-=2}while(x.measureText(t).width>maxW&&s>12)}
 async function drawPoster(cv,showPrice){
   try{await document.fonts.load('40px "Lilita One"')}catch(e){}
-  const F='"Lilita One",Nunito,system-ui,sans-serif',order=['t1','t2','t4','t3','t5','t6'];
+  const F='"Lilita One",Nunito,system-ui,sans-serif',order=Array.isArray(S.posterOrder)?S.posterOrder:S.teams.map(t=>t.id);
   const teams=[...order.map(id=>S.teams.find(t=>t.id===id)).filter(Boolean),...S.teams.filter(t=>!order.includes(t.id))];
-  const n=teams.length,rows=S.cfg.squad,W=1800,gap=16,colW=(W-80-(n-1)*gap)/n,cs=colW*.8,top=330;
+  const n=teams.length,rows=S.cfg.squad,W=Math.max(1800,n*270),gap=16,colW=(W-80-(n-1)*gap)/n,cs=colW*.8,top=330;
   const H=top+cs+16+62+14+rows*80+90;cv.width=W;cv.height=H;const x=cv.getContext('2d');
   let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a0e1a');g.addColorStop(1,'#1a0f2e');x.fillStyle=g;x.fillRect(0,0,W,H);
   g=x.createRadialGradient(W/2,120,20,W/2,120,700);g.addColorStop(0,'rgba(255,210,63,.28)');g.addColorStop(1,'rgba(255,210,63,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
   x.textAlign='center';
   const ml=S.mainLogo&&await loadImg(S.mainLogo);
   if(ml){const sc=Math.min(760/ml.width,250/ml.height);x.drawImage(ml,W/2-ml.width*sc/2,30,ml.width*sc,ml.height*sc)}
-  else{x.font='130px '+F;x.lineWidth=12;x.strokeStyle='#3c2410';x.strokeText(S.title||'CNL Auction',W/2,170);x.fillStyle='#ffd23f';x.fillText(S.title||'CNL Auction',W/2,170);x.font='38px '+F;x.fillStyle='#fff';x.fillText('⚔️  CLASH NEXUS LEAGUE  ⚔️',W/2,235)}
+  else{x.font='130px '+F;x.lineWidth=12;x.strokeStyle='#3c2410';x.strokeText(TTL(),W/2,170);x.fillStyle='#ffd23f';x.fillText(TTL(),W/2,170);x.font='38px '+F;x.fillStyle='#fff';x.fillText('⚔️  '+((S.sub||(LGC&&LGC.sub)||'')).toUpperCase()+'  ⚔️',W/2,235)}
   if(S.auctioneer){x.font='800 26px Nunito,sans-serif';x.fillStyle='#b9c7d6';x.fillText('Auctioneer: '+S.auctioneer,W/2,300)}
-  for(let i=0;i<n;i++){const t=teams[i],X=40+i*(colW+gap),col=TCOL[t.id]||XCOL[i%XCOL.length],cx=X+colW/2;
+  for(let i=0;i<n;i++){const t=teams[i],X=40+i*(colW+gap),col=t.color||TCOL[t.id]||XCOL[i%XCOL.length],cx=X+colW/2;
     const lg=t.logo&&await loadImg(t.logo),cx0=cx-cs/2;
     x.save();rrect(x,cx0,top,cs,cs,26);x.clip();x.fillStyle='#0c1620';x.fillRect(cx0,top,cs,cs);if(lg)x.drawImage(lg,cx0,top,cs,cs);else{x.font=(cs*.5)+'px system-ui';x.fillStyle='#fff';x.fillText('🛡️',cx,top+cs*.68)}x.restore();
     rrect(x,cx0,top,cs,cs,26);x.lineWidth=6;x.strokeStyle='#ffd23f';x.stroke();
@@ -360,10 +361,12 @@ async function drawPoster(cv,showPrice){
     const ps=t.players.slice().sort((a,b)=>({L:0,R:1,A:2}[a.k]-{L:0,R:1,A:2}[b.k]));
     for(let r=0;r<rows;r++){const y=by+62+14+r*80,p=ps[r];rrect(x,X,y,colW,70,14);x.fillStyle='rgba(8,12,24,.88)';x.fill();x.lineWidth=3;x.strokeStyle=col;x.stroke();
       x.beginPath();x.arc(X+34,y+35,22,0,7);x.fillStyle='#ffd23f';x.fill();x.fillStyle='#3a2410';x.font='26px '+F;x.fillText(String(r+1),X+34,y+45);
-      x.textAlign='left';if(p){x.fillStyle='#fff';fitText(x,p.n,colW-(showPrice?150:96),30,'Nunito,sans-serif');x.fillText(p.n+(p.k==='L'?' ★':''),X+68,y+44);
+      x.textAlign='left';if(p){x.fillStyle='#fff';const pp=p.n.split(' ('),mw=colW-(showPrice?150:96);
+        if(pp.length>1){fitText(x,pp[0]+(p.k==='L'?' ★':''),mw,28,'Nunito,sans-serif');x.fillText(pp[0]+(p.k==='L'?' ★':''),X+68,y+34);x.fillStyle='#b9c7d6';fitText(x,'('+pp.slice(1).join(' ('),mw,20,'Nunito,sans-serif');x.fillText('('+pp.slice(1).join(' ('),X+68,y+58)}
+        else{fitText(x,p.n,mw,30,'Nunito,sans-serif');x.fillText(p.n+(p.k==='L'?' ★':''),X+68,y+44)}
         if(showPrice&&p.k!=='L'){x.textAlign='right';x.fillStyle='#ffd23f';x.font='800 22px Nunito,sans-serif';x.fillText(p.p,X+colW-14,y+43)}}
       else{x.fillStyle='#51667c';x.font='800 28px Nunito,sans-serif';x.fillText('—',X+68,y+44)}x.textAlign='center'}}
-  x.font='800 24px Nunito,sans-serif';x.fillStyle='#8aa0b5';x.fillText((S.title||'CNL Auction')+' · '+new Date().toLocaleDateString()+'   ★ = Leader',W/2,H-32);
+  x.font='800 24px Nunito,sans-serif';x.fillStyle='#8aa0b5';x.fillText((TTL())+' · '+new Date().toLocaleDateString()+'   ★ = Leader',W/2,H-32);
 }
 function resizeFit(file,mw,mh,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{let sc=Math.min(mw/im.width,mh/im.height,1),out;for(let k=0;k<6;k++){const c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/png');if(out.length>100000)out=c.toDataURL('image/jpeg',.85);if(out.length<100000)break;sc*=.75}cb(out)};im.src=r.result};r.readAsDataURL(file)}
 function finalView(m){
@@ -403,7 +406,7 @@ function hostLogin(){
   const go=()=>send({type:'loginHost',id:id.value,pw:pw.value});pw.onkeydown=e=>{if(e.key==='Enter')go()};
   return h('div',{class:'card'},h('h3',{style:'margin-top:0'},'Host login'),h('div',{class:'row'},id,pw,h('button',{class:'pri',onclick:go},'Log in')))}
 function setupCard(){
-  const pi=h('input',{type:'number',value:1000,style:'width:100px'});const bk=LS.get('cnl_backup');
+  const pi=h('input',{type:'number',value:(LGC&&LGC.purse)||1000,style:'width:100px'});const bk=LS.get('cnl_backup');
   return h('div',{class:'card'},h('h3',{style:'margin-top:0'},'Create CNL auction'),h('div',{class:'row'},h('label',{},'Purse per team (Rs) ',pi),h('button',{class:'pri',onclick:()=>send({type:'create',purse:Number(pi.value)||1000})},'Create auction')),
     bk&&h('div',{style:'margin-top:12px'},h('button',{onclick:()=>{const b=JSON.parse(bk);send({type:'restore',S:b.S,PINS:b.PINS,plan:b.plan})}},'Restore last backup from this browser'),h('span',{class:'mut'},' (use if the server restarted mid-auction)')))}
 function hostView(m){
@@ -428,7 +431,7 @@ function hostView(m){
   const auto=h('input',{type:'checkbox'});auto.checked=!!S.cfg.auto;const nl=h('input',{type:'checkbox'});nl.checked=S.cfg.needLeader!==false;
   m.append(h('div',{class:'card'},h('b',{},'Settings'),h('div',{class:'row',style:'margin:8px 0'},fld('purse','Purse'),fld('squad','Squad'),fld('timer','First timer s'),fld('bump','Bid resets to s'),fld('reserve','Min base'),h('label',{},auto,' Auto next player'),h('label',{},nl,' Need ≥1 leader online to spin'),
     h('button',{disabled:!idle,onclick:()=>{const c={auto:auto.checked,needLeader:nl.checked};Object.keys(cf).forEach(k=>c[k]=cf[k].value);send({type:'cfg',cfg:c});toast('Saved')}},'Save'))));
-  const ti1=h('input',{value:S.title||'CNL Auction',style:'width:240px'}),au=h('input',{value:S.auctioneer||'',placeholder:'Auctioneer name',style:'width:180px'});
+  const ti1=h('input',{value:TTL(),style:'width:240px'}),au=h('input',{value:S.auctioneer||'',placeholder:'Auctioneer name',style:'width:180px'});
   m.append(h('div',{class:'card'},h('b',{},'Auction details'),h('div',{class:'row',style:'margin-top:8px'},h('label',{},'Auction name ',ti1),h('label',{},'Auctioneer ',au),h('label',{class:'mut'},'Auction logo ',h('input',{type:'file',accept:'image/*',onchange:e=>{const f=e.target.files[0];if(f)resizeFit(f,700,260,d=>send({type:'setMainLogo',logo:d}))}})),S.mainLogo&&h('button',{class:'dng',onclick:()=>send({type:'setMainLogo',logo:null})},'Remove logo'),h('button',{class:'pri',onclick:()=>{send({type:'setMeta',title:ti1.value,auctioneer:au.value});toast('Saved')}},'Save'))));
   const T=tiersOf().map(t=>Object.assign({},t));
   m.append(h('div',{class:'card'},h('b',{},'Sold celebrations by price'),h('div',{class:'mut'},'Pick a text and (optional) GIF link per price level. Leave GIF empty to use the built-in animation + team logo.'),

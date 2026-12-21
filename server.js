@@ -9,12 +9,12 @@ const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
 const HOST_ID = process.env.HOST_ID || 'host';
 const HOST_PASS = process.env.HOST_PASS || 'change-me';
-const DATA = path.join(__dirname, 'data.json');
-const RETENTION_COST = 300;
+const LEAGUE_KEY = (process.env.LEAGUE || 'jpl').toLowerCase();
+const DATA = path.join(__dirname, LEAGUE_KEY === 'cnl' ? 'data.json' : 'data-' + LEAGUE_KEY + '.json');
 const SPIN_MS = 6000;      // wheel animation length
 const SOLD_MS = 11500;      // time the SOLD banner stays before auto-next
 
-const SEED = {
+const SEED_CNL = {
   teams: [
     { id: 't1', name: '5Adi Arakkans', players: [['Siva Yuvi Anand', 'Legend 2', 'L'], ['JC Aswinth', 'Legend 2', 'R']] },
     { id: 't2', name: 'Throne Breakers', players: [['Mind Flayer', 'Legend 2', 'L'], ['Chaos', 'Legend 1', 'R']] },
@@ -26,8 +26,29 @@ const SEED = {
   auction: [['Reno', 'Legend 2', 70], ['Wet Concrete', 'Legend 1', 100], ['Strix', 'Legend 3', 50], ['Dinesh', 'Electro 33', 50], ['Ghost', 'Legend 3', 50], ['KD prabha', 'Dragon 30', 50], ['Vishal', 'Legend 3', 50], ['Jeffrin', 'Legend 3', 50], ['JRRR', 'Legend 3', 50], ['Asuran OP', 'Legend 2', 70], ['Ajay Dharshan', 'Legend 1', 100], ['Romima', 'Legend 3', 50], ['JC Navi', 'Legend 3', 50], ['Kabil Kabilan', 'Legend 2', 70], ['Dani Sasi', 'Legend 2', 70], ['JC Vulfric', 'Legend 2', 70], ['Kingfisher', 'Electro 33', 50], ['JC Shan', 'Legend 2', 70], ['Hemaraj Rocky', 'Legend 2', 70]],
 };
 
-const TARGETS = { 'Reno': 'mid', 'Wet Concrete': '1-3' };   // scheduled picks (hidden): mid-auction, and one of the first three
-const LAST_ORDER = ['Kaipulla', 'Ghost'];   // stay on the wheel, but are only picked once everyone else is done (in this order)
+const TARGETS_CNL = { 'Reno': 'mid', 'Wet Concrete': '1-3' };   // scheduled picks (hidden): mid-auction, and one of the first three
+const LAST_ORDER_CNL = ['Kaipulla', 'Ghost'];   // stay on the wheel, but are only picked once everyone else is done (in this order)
+/* ---------------- leagues: pick with the LEAGUE env var (cnl | jpl) ---------------- */
+const SEED_JPL = {
+  teams: [
+    { id: 't1', name: 'Chennai', color: '#ef4444', players: [['Arthikan (Kapil Kapilan)', 'Captain', 'L']] },
+    { id: 't2', name: 'Trichy', color: '#3b82f6', players: [['Aasir Jason', 'Captain', 'L']] },
+    { id: 't3', name: 'Coimbatore', color: '#f59e0b', players: [['Stars', 'Captain', 'L']] },
+    { id: 't4', name: 'Tirunelveli', color: '#22c55e', players: [['Bharathi', 'Captain', 'L']] },
+    { id: 't5', name: 'Madurai', color: '#a855f7', players: [['Aswinth', 'Captain', 'L']] },
+    { id: 't6', name: 'Ramnad', color: '#f97316', players: [['Ajay', 'Captain', 'L']] },
+    { id: 't7', name: 'Kanyakumari', color: '#06b6d4', players: [['Kathir', 'Captain', 'L']] },
+    { id: 't8', name: 'Dindigul', color: '#ec4899', players: [['Venom (TN72 Vicky)', 'Captain', 'L']] },
+  ],
+  auction: ['Knull', 'Navi', 'Wag Vijay', 'Ragul', 'Wet Concrete', 'Hemaraj', 'Punk', 'Smk', 'Shan', 'Vulfric', 'Madhavan', 'Omega', 'Sniper', 'Maaran', 'Aravind Akilan', 'Kolaru'].map(n => [n, 'Player', 70]),
+};
+const LEAGUES = {
+  cnl: { seed: SEED_CNL, targets: TARGETS_CNL, lastOrder: LAST_ORDER_CNL, title: 'CNL Auction', sub: 'Clash Nexus League', purse: 1000, squad: 5, reserve: 50, retention: 300, logoDir: '', posterOrder: ['t1', 't2', 't4', 't3', 't5', 't6'] },
+  jpl: { seed: SEED_JPL, targets: {}, lastOrder: [], title: 'JPL Auction', sub: 'Jallikattu Premier League', purse: 500, squad: 3, reserve: 70, retention: 0, logoDir: 'jpl/', posterOrder: null },
+};
+const LG = LEAGUES[LEAGUE_KEY] || LEAGUES.cnl;
+const SEED = LG.seed, TARGETS = LG.targets, LAST_ORDER = LG.lastOrder, RETENTION_COST = LG.retention;
+
 const CHAT_MS = 30000;            // one message/emoji per person per 30 s
 const CHAT = []; let chatOn = true, chatSeq = 0;
 const lastPost = new Map(), ipPosts = new Map();
@@ -42,16 +63,17 @@ function planPool() {
   return pool;
 }
 function build(purse) {
+  purse = Number(purse) || LG.purse;
   return {
-    cfg: { purse, squad: 5, reserve: 50, timer: 20, bump: 15, auto: true, needLeader: true, incs: [10, 20, 50] },
+    cfg: { purse, squad: LG.squad, reserve: LG.reserve, timer: 20, bump: 15, auto: true, needLeader: true, incs: [10, 20, 50] },
     teams: SEED.teams.map(t => ({
-      id: t.id, name: t.name, ...(fs.existsSync(path.join(PUB_DIR(), 'logos', t.id + '.jpg')) ? { logo: '/logos/' + t.id + '.jpg' } : {}),
+      id: t.id, name: t.name, ...(t.color ? { color: t.color } : {}), ...(fs.existsSync(path.join(PUB_DIR(), 'logos', LG.logoDir, t.id + '.jpg')) ? { logo: '/logos/' + LG.logoDir + t.id + '.jpg' } : {}),
       players: t.players.map(p => ({ n: p[0], l: p[1], k: p[2], p: p[2] === 'R' ? RETENTION_COST : 0 })),
     })),
     pool: planPool(),
     spinNo: 0,
     tiers: [{ max: 100, label: 'GOOD BUY', gif: '' }, { max: 200, label: 'GREAT BUY!', gif: '' }, { max: 300, label: 'EPIC BUY!!', gif: '' }, { max: 1e9, label: 'LEGENDARY!!!', gif: '' }],
-    title: 'CNL Auction', auctioneer: '',
+    title: LG.title, sub: LG.sub, posterOrder: LG.posterOrder, auctioneer: '',
     unsold: [], cur: null, status: 'idle', last: null, spin: null, nextAt: 0, log: [], seq: 0, undo: null,
   };
 }
@@ -106,7 +128,7 @@ function applyBid(teamId, amt) {
   S.cur.hi = amt; S.cur.ht = teamId;
   S.cur.end = Date.now() + S.cfg.bump * 1000;       // every bid resets clock to exactly 15 s
   S.cur.hist.unshift({ t: teamId, a: amt });
-  const ld = t.players.find(p => p.k === 'L'); lg(t.name + (ld ? ' (' + ld.n + ')' : '') + ' bids Rs ' + amt + ' for ' + S.cur.n, 'bid', { player: S.cur.n, team: t.name, amt });
+  const ld = t.players.find(p => p.k === 'L'); lg(t.name + (ld ? ' – ' + ld.n : '') + ' bids Rs ' + amt + ' for ' + S.cur.n, 'bid', { player: S.cur.n, team: t.name, amt });
 }
 
 function startSpin() {
@@ -184,13 +206,18 @@ function presence() {
   wss.clients.forEach(w => {
     if (w.role === 'captain' && w.team) leaders.add(w.team);
     const key = w.cid || ('x' + (w.id || (w.id = ++connSeq))), cur = seen.get(key);
-    if (!cur || rank[w.role] > rank[cur.r]) seen.set(key, { n: w.role === 'host' ? ((S && S.auctioneer) || w.name || 'Host') : (w.name || 'Guest'), r: w.role, t: w.team || null });
+    if (!cur || rank[w.role] > rank[cur.r]) {
+      let n = w.name || 'Guest';
+      if (w.role === 'host') n = (S && S.auctioneer) || w.name || 'Host';
+      else if (w.role === 'captain' && w.team && S) { const tm = S.teams.find(x => x.id === w.team), ld = tm && tm.players.find(p => p.k === 'L'); if (ld) n = ld.n; }
+      seen.set(key, { n, r: w.role, t: w.team || null });
+    }
   });
   return { viewers: seen.size, leaders: [...leaders], people: [...seen.values()] };
 }
 let pt = null; function schedPresence() { if (pt) return; pt = setTimeout(() => { pt = null; broadcast(); }, 250); }
 function view(ws) {
-  return { type: 'state', now: Date.now(), presence: presence(), S: pub(), role: ws.role, team: ws.team || null, pins: ws.role === 'host' ? PINS : null , plan: ws.role === 'host' && S ? S.pool.filter(p => p.last || p.target).map(p => ({ id: p.id, n: p.n, last: p.last || 0, target: p.target || 0 })) : null };
+  return { type: 'state', now: Date.now(), league: { title: LG.title, sub: LG.sub, purse: LG.purse, squad: LG.squad }, presence: presence(), S: pub(), role: ws.role, team: ws.team || null, pins: ws.role === 'host' ? PINS : null , plan: ws.role === 'host' && S ? S.pool.filter(p => p.last || p.target).map(p => ({ id: p.id, n: p.n, last: p.last || 0, target: p.target || 0 })) : null };
 }
 function broadcast() { wss.clients.forEach(ws => send(ws, view(ws))); }
 
@@ -266,7 +293,7 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'chatDel') { const i = CHAT.findIndex(x => x.id === m.id); if (i >= 0) { CHAT.splice(i, 1); wss.clients.forEach(w => send(w, { type: 'chatDel', id: m.id })); } return; }
     if (m.type === 'chatToggle') { chatOn = !chatOn; wss.clients.forEach(w => send(w, { type: 'chatState', on: chatOn })); return; }
     if (m.type === 'create') {
-      S = build(Number(m.purse) || 1000); PINS = {}; S.teams.forEach(t => PINS[t.id] = newPin()); lg('Auction created'); return done();
+      S = build(Number(m.purse) || LG.purse); PINS = {}; S.teams.forEach(t => PINS[t.id] = newPin()); lg('Auction created'); return done();
     }
     if (m.type === 'restore' && m.S && m.PINS) { S = m.S; PINS = m.PINS; (m.plan || []).forEach(q => { const p = S.pool.find(x => x.id === q.id); if (p) { if (q.last) p.last = q.last; if (q.target) p.target = q.target; } }); lg('Restored from backup'); return done(); }
     if (!S) return err('Create the auction first');
@@ -320,7 +347,7 @@ wss.on('connection', (ws, req) => {
         const out = []; for (let i = 0; i < 4; i++) { const t = T[i]; const gif = String(t.gif || '').trim(); if (gif && !/^https:\/\/[^\s'"()]+$/.test(gif)) return err('GIF must be a full https:// link');
           out.push({ max: i === 3 ? 1e9 : Math.max(0, Number(t.max) || 0), label: String(t.label || '').slice(0, 24) || 'SOLD', gif }); }
         for (let i = 1; i < 3; i++) if (out[i].max <= out[i - 1].max) return err('Price limits must increase'); S.tiers = out; lg('Celebrations updated'); break; }
-      case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || 'CNL Auction'; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
+      case 'setMeta': S.title = String(m.title || '').trim().slice(0, 50) || LG.title; S.auctioneer = String(m.auctioneer || '').trim().slice(0, 40); break;
       case 'setMainLogo': { if (m.logo === null) delete S.mainLogo; else if (typeof m.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(m.logo) && m.logo.length < 110000) S.mainLogo = m.logo; else return err('Logo too large or not PNG/JPG'); break; }
       case 'editPool': { if (S.status !== 'idle') return err('Edit players between auctions (while idle)'); const p = S.pool.find(x => x.id === m.id) || S.unsold.find(x => x.id === m.id); if (!p) return;
         const n = String(m.name || '').trim().slice(0, 40); if (!n) return err('Enter a player name'); p.n = n; p.l = String(m.level || p.l).slice(0, 20); p.b = Math.max(10, Number(m.base) || p.b); lg('Edited pool player: ' + n); break; }
